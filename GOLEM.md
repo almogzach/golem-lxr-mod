@@ -1,0 +1,185 @@
+# Golem 2: custom firmware for the LXR Eurorack module
+
+Golem 2 is unofficial, modified firmware for the Erica Synths LXR Eurorack drum module. It is
+**not** official Erica Synths firmware and Erica Synths does not support it (see
+[NOTICE.md](NOTICE.md)). The boot screen shows `GOLEM v2.0` / `LXR firmware mod`.
+
+It starts again from the stock v1.51 firmware (not from Golem 1) and adds:
+
+1. a separate open hi-hat voice with its own parameters (voice 7);
+2. a hi-hat choke switch;
+3. an FX send on every voice;
+4. user samples from the SD card;
+5. a set of new, clean and acoustic sounding kits;
+6. a desktop renderer to hear kits and test the engine on a computer.
+
+Golem 1 features (second FX bus, split hats with shared settings, randomizer, per-voice morph)
+are not in Golem 2.
+
+## Installing
+
+1. Build (see [README.md](README.md)) or take `LXRE_V2_V2.0.img`.
+2. Copy it to the top folder of the SD card, remove older `LXRE*.img` files, and update as usual.
+3. Optional: copy the kits folder `kits/proj20` to the card as `/proj20` and load project 20.
+4. Optional: put samples in `/SAMPLES` on the card (see below).
+
+Your old kits keep working. When a kit without voice 7 data is loaded (stock kits, Golem 1
+kits), the open hat gets a copy of the hat settings, choke is turned on and all FX sends are off,
+so the kit sounds as before.
+
+## 1. Open hi-hat on its own (voice 7)
+
+Trigger input 7 plays the open hat, input 6 plays the closed hat. They used to share one voice,
+with only the decay time different. The open hat is now a second, full hat voice.
+
+Page 7 in the menu is the open hat. It has the same pages as the closed hat:
+
+| Page | Parameters |
+|---|---|
+| osc | coarse, fine, wave, PWM |
+| amp | attack, decay, slope |
+| mod | velocity to volume on/off |
+| fm | mod osc 1/2 frequency, gain, wave |
+| smp | transient wave, volume, frequency |
+| filter | frequency, resonance, type, drive |
+| mix | volume, pan, sample rate, distortion, audio out, FX send, choke |
+
+Things kept simple on purpose:
+
+- Voice 7 has no LFO, and it is not a mod matrix, velocity or CV target. The 16 KB fast RAM
+  (ITCM) of the chip is nearly full (12.9 of 16 KB), so voice 7 runs from normal flash, and
+  the LFO/mod target tables were left as they are.
+- CV pitch (1V/oct) for the hat tunes both hats together.
+- The old "open decay" parameter on page 6 is no longer used; set the open hat decay on page 7.
+
+## 2. Hi-hat choke
+
+`HH Choke` (page 7, mix) is on by default. When it is on, a closed hat hit cuts a ringing open
+hat, like a real hi-hat pedal. The cut is a fast fade of about 4 ms, so it does not click.
+Turn it off to let both ring together.
+
+## 3. FX send on every voice
+
+The FX rack (FX page) works as before. Each voice now also has an `FX Send` amount (0-127) on its
+mix page (slot 6 on pages 1-6, on page 7 next to choke).
+
+- The send is post fader and post pan: it follows the voice's volume and pan.
+- The voice stays on its own output. The send adds a copy of it to the FX input.
+- Only the effect comes back from the send, not a second dry copy. The FX `amount` (dry/wet)
+  sets how loud the effect return is.
+- A send does nothing when FX type is `off`, or when that voice's audio out is already set to the
+  FX bus (that voice is fully in the FX anyway).
+- Send amounts are saved in the kit and can be morphed.
+
+All new kits load with a warm delay on the FX page and every send at 0, so you can turn up a
+send and hear it at once. Change the FX page to anything you like.
+
+## 4. User samples
+
+- Put `.WAV` files in a folder called `SAMPLES` at the top of the SD card. Names must be 8.3
+  (for example `KICK01.WAV`); the file system has no long file names.
+- Up to 32 files. They are loaded at start-up, sorted by name. Files and folders starting with
+  `.` or `_` are skipped. The start-up screen shows how many were found.
+- PCM 8, 16, 24 or 32 bit, or 32 bit float, mono or stereo (stereo is mixed to mono), any sample
+  rate.
+- All samples share about 3 seconds of memory (128k frames at 44.1 kHz). A file that does not fit
+  is cut short. Keep one-shots short.
+- To play one, pick a waveform past the normal ones on any oscillator. Samples show as `s01`,
+  `s02` and so on, in name order, and in edit mode the file name is shown.
+- Coarse tune `0` plays the sample at its original pitch. Fine tune, pitch envelope and CV pitch
+  work as usual. A sample restarts on every hit and plays once.
+- FM is not applied to samples.
+- Samples are loaded only at start-up, so restart the module after changing the card.
+
+## 5. New kits: "ORGANIC" (project 20)
+
+Eight kits made for this firmware, all built with no drive, no distortion and no sample-rate
+reduction. Every kit has the same layout:
+
+| Voice | Sound |
+|---|---|
+| 1 | kick: sine body with a short pitch drop, a beater/click transient and a gentle low pass |
+| 2 | tom, conga or a clean FM bell (depends on the kit) |
+| 3 | second snare, tuned higher than voice 4, or a rim click |
+| 4 | snare (tone plus band-passed noise and a real snare transient), or a hand clap |
+| 5 | crash, ride or splash |
+| 6 | closed hat |
+| 7 | open hat (choke on) |
+
+| Slot | Kit | Character |
+|---|---|---|
+| 0 | STUDIO | Studio acoustic kit: round kick, floor tom, high snare, big snare, crash |
+| 1 | JAZZ | Tuned-up felt kick, ride with bell, brushy snare, tight high snare |
+| 2 | HOUSE | Warm round kick, wood-like bell, rim snare, clap, ride, short hats |
+| 3 | DNB | Tight punchy kick, crisp snare, ghost snare, ride and bell, fast hats |
+| 4 | BOOMBAP | Fat soft kick, warm snare, side stick, tom, crash |
+| 5 | TECHNO | Deep clean kick, wooden bell, snare and clap, ride |
+| 6 | AFRO | Low drum, conga, timbale-like high snare, snare, splash |
+| 7 | GARAGE | Round kick, glass bell, rim, crisp clap, crash |
+
+How they were designed:
+
+- **Kicks** use a sine with a fast pitch drop of about an octave over 20-30 ms, then a clean
+  decay. The click is one of the built-in transient samples (kick or beater), not distortion.
+- **Snares** mix a tuned body (175-230 Hz) with noise through a unity band pass around 3-4.5 kHz,
+  plus the built-in snare transient. Most of the sound sits where a real snare's wires are, not in
+  the hiss above 10 kHz.
+- **The second snare** (voice 3) is tuned about a fifth or more above the main snare and is
+  shorter, for ghost notes and fills.
+- **Claps** use the snare's repeat function: 3-4 noise bursts about 15 ms apart through a resonant
+  band pass at 1.1-1.5 kHz, then a short tail.
+- **Hats** are 3-operator FM metal (square carrier, noise and square modulators at 1.41 and 2.12
+  times the carrier) through a unity band pass at 8-10 kHz. That keeps them crisp without
+  fizz. The open hat uses the same metal with a slightly lower filter, so it sounds fuller.
+- **Cymbals** are the same idea with longer decays. Ride uses sine modulators for a clearer ping
+  and a stick transient.
+- **Bells** are two-operator FM at non-integer ratios (1.41, 1.48, 2.76, 3.5), so they sound
+  like metal or wood rather than a synth.
+- **Levels** were set automatically: each voice was rendered and its volume set so the kit is
+  balanced (kick loudest, then snare, toms, hats and cymbals). Velocity controls volume on every
+  voice.
+
+The kits are made by [tools/kits/make_kits.py](tools/kits/make_kits.py). Run it again after
+changing the recipes in [tools/kits/recipes.py](tools/kits/recipes.py):
+
+```sh
+make -C tools/golem-render           # builds the renderer (used to set the levels)
+python3 tools/kits/make_kits.py --out kits/proj20 --previews /tmp/previews
+```
+
+To use one kit in another project, copy its `.snd` file into that project's folder and rename
+it to a free slot number (for example `12-HOUSE.snd`).
+
+## 6. Desktop renderer
+
+`tools/golem-render` builds the real sound engine for a PC (Linux or macOS, `cc` and `make`) and
+renders a kit to a WAV file:
+
+```sh
+make -C tools/golem-render
+tools/golem-render/render kit.snd score.txt out.wav [-t seconds] [-p param=value] [-s sample.wav]
+```
+
+`score.txt` has one hit per line: `time_in_seconds voice(1-7) velocity`. `-p` changes a kit
+parameter by number (see `Core/Inc/Parameters.h`), and `-s` loads a 16-bit WAV as a user sample.
+It was used to test the choke, FX sends, samples and the kits.
+
+## Parameter numbers (kit file format)
+
+New parameters are added after the CV routing ones, so old kit files still load (missing bytes
+read as 0):
+
+| Number | Parameter |
+|---|---|
+| 301 | voice 7 marker (0x47 when the kit has voice 7 data; not shown in the menu) |
+| 302-328 | open hat (voice 7) parameters, `PAR_HH7_*`, 328 = choke |
+| 329-335 | FX send voice 1-7 |
+
+Parameters above 255 are sent inside the firmware as a third CC page (status `0xD9`).
+
+## Not tested on hardware yet
+
+Everything above was built and tested in the desktop renderer, which runs the same engine code.
+These still need a check on the module: the new menu pages and their texts, loading samples from
+a real SD card (speed and memory), morphing between kits with the new parameters, and CPU load
+with all 7 voices and the FX running.
