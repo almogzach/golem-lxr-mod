@@ -62,6 +62,16 @@ static void init_tim14(void);
 static void init_tim2(void);
 static void init_sdmmc1(void);
 
+// GOLEM 2: shown while user samples are copied into flash
+static void main_sampleCopyProgress(uint8_t percent)
+{
+	char text[17];
+	lcd_setcursor(0,2);
+	sprintf(text, "Flash copy %3d%%", percent);
+	text[16] = 0;
+	lcd_string(text);
+}
+
 void sd_formatRoutine()
 {
 
@@ -327,13 +337,14 @@ adc_checkPots();
 
 //-----------------------
 
-// GOLEM 2: load user samples from /SAMPLES before the kits that use them
+// GOLEM 2: load user samples from /SAMPLES before the kits that use them.
+// After the files on the card changed they are copied into flash first, which takes a while.
 if(sd_card_ok)
 {
 	lcd_clear();
 	lcd_home();
 	lcd_string("Loading samples");
-	const uint8_t numSamples = userSamples_loadFromSd();
+	const uint8_t numSamples = userSamples_loadFromSd(main_sampleCopyProgress);
 	menu_setNumSamples(numSamples);
 	lcd_setcursor(0,2);
 	char text[17];

@@ -108,8 +108,29 @@ per kit and can be morphed between kits.
   changing the card.
 - PCM 8, 16, 24 or 32 bit, or 32 bit float, mono or stereo (stereo is mixed to mono), any sample
   rate.
-- All samples share about 3 seconds of memory (128k frames at 44.1 kHz). A file that does not fit
-  is cut short, and files after it are skipped.
+- Samples get about 9 seconds in total at 44.1 kHz (more at lower sample rates): about 5.9 s in
+  the chip's unused flash and about 3 s in RAM. Samples are stored at full 16-bit quality.
+  See "Sample storage" below.
+
+### Sample storage
+
+- Flash: the firmware now uses only the first 480 KB of the chip, so the last 512 KB (sectors 6
+  and 7) hold samples. RAM: a 128k-frame pool (about 3 s).
+- At start-up the firmware lists the card's sample files (names, sizes and dates). If the list
+  matches what is in flash, the samples are used from flash at once, with nothing written.
+  If anything changed, flash is erased and the files are copied again. The screen shows
+  `Flash copy xx%` while this runs; this takes a few seconds and only happens after a change.
+  So flash wear only grows when you change the samples (flash lasts at least 10,000 erases).
+- Files are placed whole, in load order: first into flash, then into RAM if flash is full. A file
+  that fits in neither place whole is cut to the bigger space left; files after that are skipped.
+  Put the long sounds (open hats, crashes, rides) in so they fit whole.
+- If the copy is interrupted (power off), the next start sees an incomplete copy and copies again.
+- FAT stores file times in 2-second steps; a file replaced with the same size within 2 seconds
+  of the old one would not be noticed. Normal use never hits this.
+- If the chip's flash layout is not the expected single-bank 1 MB, flash storage is turned off and
+  only the RAM pool (about 3 s) is used.
+- If a firmware update also erases the sample area, the next start simply copies the samples
+  again. A firmware image larger than 480 KB would not fit; this one is about 195 KB.
 
 ### Selecting
 
@@ -203,6 +224,11 @@ parameter by number (see `Core/Inc/Parameters.h`), and `-s` loads a 16-bit WAV a
 `-s file.wav` as a shared sample, `-s file.wav@3` as a sample of voice 3.
 It was used to test the choke, FX sends, samples and the kits.
 
+`tools/golem-render/sdtest` runs the real sample loader (`UserSamples.c`) against a folder that
+stands in for the SD card and a file that stands in for the flash. `python3 run_test.py` checks
+the first copy, per-voice lists, packing, no erase on a second start, copy again after a change
+or an interrupted copy, an over-full card and an empty card.
+
 ## Parameter numbers (kit file format)
 
 New parameters are added after the CV routing ones, so old kit files still load (missing bytes
@@ -223,5 +249,5 @@ Parameters above 255 are sent inside the firmware as a third CC page (status `0x
 
 Everything above was built and tested in the desktop renderer, which runs the same engine code.
 These still need a check on the module: the new menu pages and their texts, loading samples from
-a real SD card (speed and memory), morphing between kits with the new parameters, and CPU load
+a real SD card (speed and memory), the first flash copy (time and the erase/program code), morphing between kits with the new parameters, and CPU load
 with all 7 voices and the FX running, above all with the reverb.

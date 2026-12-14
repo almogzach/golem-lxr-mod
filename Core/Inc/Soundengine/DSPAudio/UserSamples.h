@@ -24,10 +24,11 @@
 #define USER_SAMPLE_MAX_FILES		64
 /** number of voices with their own sample folder */
 #define USER_SAMPLE_VOICES			7
-/** RAM reserved for sample data, in 16 bit sample frames (256 KB = 2.97 s at 44.1 kHz) */
+/** RAM reserved for sample data that does not fit in flash, in 16 bit frames (256 KB = 2.97 s at 44.1 kHz).
+ *  The flash area (sectors 6 and 7) holds another 256k frames (5.9 s). */
 #define USER_SAMPLE_POOL_FRAMES		(128u*1024u)
-/** fractional bits of the oscillator phase while a sample plays (phase>>14 = frame index) */
-#define USER_SAMPLE_FRAC_BITS		14
+/** fractional bits of the oscillator phase while a sample plays (phase>>13 = frame index; 32 bit phase allows samples up to 512k frames) */
+#define USER_SAMPLE_FRAC_BITS		13
 /** the coarse tune value (on the default note) that plays a sample at its original speed */
 #define USER_SAMPLE_ROOT_NOTE		60
 
@@ -41,8 +42,10 @@ typedef struct
 } UserSample;
 
 /** Scan /SAMPLES/1../SAMPLES/7 and /SAMPLES on the mounted SD card and load the WAV files.
- *  Returns the number of samples that were loaded. Call once at start-up, before audio runs. */
-uint8_t userSamples_loadFromSd(void);
+ *  When the files changed since the last start, they are first copied into the free flash
+ *  (progress is called with 0..100 during that copy, it may be 0). Returns the number of
+ *  samples that were loaded. Call once at start-up, before audio runs. */
+uint8_t userSamples_loadFromSd(void (*progress)(uint8_t percent));
 
 /** number of loaded samples (all folders) */
 uint8_t userSamples_getCount(void);
