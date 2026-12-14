@@ -15,6 +15,7 @@
 #include <Soundengine/TriggerProcessor.h>
 #include "Soundengine/DSPAudio/DrumVoice.h"
 #include "Soundengine/DSPAudio/Oscillator.h"
+#include "Soundengine/DSPAudio/UserSamples.h"
 #include "Soundengine/DSPAudio/random.h"
 #include "math.h"
 #include "Soundengine/DSPAudio/squareRootLut.h"
@@ -86,6 +87,8 @@ void initDrumVoice()
 		voiceArray[i].modOsc.cvFreq = -1.f;
 
 		voiceArray[i].volumeMod = 1;
+		voiceArray[i].osc.sampleVoice = (uint8_t)i;		// GOLEM 2
+		voiceArray[i].modOsc.sampleVoice = (uint8_t)i;
 
 		voiceArray[i].osc.freq = 440;
 		voiceArray[i].osc.modNodeValue = 1;
@@ -176,11 +179,9 @@ void Drum_trigger(const uint8_t voiceNr, const uint8_t vol, const uint8_t note)
 
 	}
 
-	// GOLEM 2: a user sample always restarts from its beginning
-	if(voiceArray[voiceNr].osc.waveform >= NUM_OSC_WAVEFORMS)
-		voiceArray[voiceNr].osc.phase = 0;
-	if(voiceArray[voiceNr].modOsc.waveform >= NUM_OSC_WAVEFORMS)
-		voiceArray[voiceNr].modOsc.phase = 0;
+	// GOLEM 2: a user sample always restarts from its start point
+	userSamples_retrigger(&voiceArray[voiceNr].osc);
+	userSamples_retrigger(&voiceArray[voiceNr].modOsc);
 
 	osc_setBaseNote(&voiceArray[voiceNr].osc,note);
 	osc_setBaseNote(&voiceArray[voiceNr].modOsc,note);

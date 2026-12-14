@@ -7,9 +7,9 @@ Golem 2 is unofficial, modified firmware for the Erica Synths LXR Eurorack drum 
 It starts again from the stock v1.51 firmware (not from Golem 1) and adds:
 
 1. a separate open hi-hat voice with its own parameters (voice 7);
-2. a hi-hat choke switch;
-3. an FX send on every voice;
-4. user samples from the SD card;
+2. a hi-hat choke switch, and hat pitch that follows velocity;
+3. an FX send on every voice, and the reverb switched on in the FX rack;
+4. user samples from the SD card, with a folder per voice and start/length per voice;
 5. a set of new, clean and acoustic sounding kits;
 6. a desktop renderer to hear kits and test the engine on a computer.
 
@@ -38,9 +38,9 @@ Page 7 in the menu is the open hat. It has the same pages as the closed hat:
 |---|---|
 | osc | coarse, fine, wave, PWM |
 | amp | attack, decay, slope |
-| mod | velocity to volume on/off |
+| mod | velocity to volume on/off, velocity to pitch |
 | fm | mod osc 1/2 frequency, gain, wave |
-| smp | transient wave, volume, frequency |
+| smp | transient wave, volume, frequency, sample start, sample length |
 | filter | frequency, resonance, type, drive |
 | mix | volume, pan, sample rate, distortion, audio out, FX send, choke |
 
@@ -58,6 +58,13 @@ Things kept simple on purpose:
 hat, like a real hi-hat pedal. The cut is a fast fade of about 4 ms, so it does not click.
 Turn it off to let both ring together.
 
+### Hat pitch follows velocity
+
+`VelPitch` on the mod page of both hats (pages 6 and 7). At 0 it is off. Turned up, softer hits
+play lower, up to 12 semitones lower at the softest hit with the amount at 127; a hit at full
+velocity always plays at the set pitch. Real hats do this too. The new kits use a small amount
+(22, about 2 semitones at the softest hit).
+
 ## 3. FX send on every voice
 
 The FX rack (FX page) works as before. Each voice now also has an `FX Send` amount (0-127) on its
@@ -74,22 +81,53 @@ mix page (slot 6 on pages 1-6, on page 7 next to choke).
 All new kits load with a warm delay on the FX page and every send at 0, so you can turn up a
 send and hear it at once. Change the FX page to anything you like.
 
+### Reverb
+
+The stock firmware has a plate reverb that was switched off. It is on again as FX type `rev`,
+with pre-delay, decay, tone and reflection controls. While the reverb is selected, the snare,
+cymbal and hat filters switch to a cheaper version, as the stock code already did.
+
+The reverb is heavy: on a PC it makes the whole engine about 65% slower than with the delay.
+**Check it on the module** with all voices playing; if the audio crackles, the CPU is out of
+time and the reverb should not be used with that many voices.
+
+Saving FX sends per pattern is not possible: the Eurorack firmware has no pattern sequencer
+(it plays from the trigger inputs), so there are no patterns to store them in. Sends are saved
+per kit and can be morphed between kits.
+
 ## 4. User samples
 
-- Put `.WAV` files in a folder called `SAMPLES` at the top of the SD card. Names must be 8.3
-  (for example `KICK01.WAV`); the file system has no long file names.
-- Up to 32 files. They are loaded at start-up, sorted by name. Files and folders starting with
-  `.` or `_` are skipped. The start-up screen shows how many were found.
+### Loading
+
+- Each voice has its own folder on the SD card: `/SAMPLES/1` (voice 1) to `/SAMPLES/7` (open hat).
+  Files directly in `/SAMPLES` are shared: every voice can use them.
+- Names must be 8.3 (for example `KICK01.WAV`); the file system has no long file names.
+  Files and folders starting with `.` or `_` are skipped.
+- Up to 64 files in total. They are loaded at start-up (voice folders first, then the shared
+  files), sorted by name. The start-up screen shows how many were found. Restart the module after
+  changing the card.
 - PCM 8, 16, 24 or 32 bit, or 32 bit float, mono or stereo (stereo is mixed to mono), any sample
   rate.
 - All samples share about 3 seconds of memory (128k frames at 44.1 kHz). A file that does not fit
-  is cut short. Keep one-shots short.
-- To play one, pick a waveform past the normal ones on any oscillator. Samples show as `s01`,
-  `s02` and so on, in name order, and in edit mode the file name is shown.
+  is cut short, and files after it are skipped.
+
+### Selecting
+
+- On a voice's oscillator page, turn the waveform past the normal ones. Samples show as `s01`,
+  `s02` and so on: that voice's own folder first, then the shared files. In edit mode the file
+  name is shown.
+- The choice is saved in the kit by its position in the list, not by name. If you add, remove or
+  rename files later, a kit can pick up a different sample. Keep a fixed set of files per folder
+  for kits you care about.
+
+### Playing
+
 - Coarse tune `0` plays the sample at its original pitch. Fine tune, pitch envelope and CV pitch
   work as usual. A sample restarts on every hit and plays once.
+- `SmpStart` and `SmpLen` on the voice's `smp` page set where playback starts (0 = beginning) and
+  how much of the rest plays (127 = up to the end). The last 2 ms fade out, so a shortened sample
+  does not click. They apply to every oscillator of that voice that plays a sample.
 - FM is not applied to samples.
-- Samples are loaded only at start-up, so restart the module after changing the card.
 
 ## 5. New kits: "ORGANIC" (project 20)
 
@@ -161,7 +199,8 @@ tools/golem-render/render kit.snd score.txt out.wav [-t seconds] [-p param=value
 ```
 
 `score.txt` has one hit per line: `time_in_seconds voice(1-7) velocity`. `-p` changes a kit
-parameter by number (see `Core/Inc/Parameters.h`), and `-s` loads a 16-bit WAV as a user sample.
+parameter by number (see `Core/Inc/Parameters.h`), and `-s` loads a 16-bit WAV as a user sample:
+`-s file.wav` as a shared sample, `-s file.wav@3` as a sample of voice 3.
 It was used to test the choke, FX sends, samples and the kits.
 
 ## Parameter numbers (kit file format)
@@ -171,9 +210,12 @@ read as 0):
 
 | Number | Parameter |
 |---|---|
-| 301 | voice 7 marker (0x47 when the kit has voice 7 data; not shown in the menu) |
+| 301 | kit marker (0x48 for current Golem 2 kits, 0x47 for the first test builds; not shown in the menu) |
 | 302-328 | open hat (voice 7) parameters, `PAR_HH7_*`, 328 = choke |
 | 329-335 | FX send voice 1-7 |
+| 336-342 | sample start voice 1-7 |
+| 343-349 | sample length voice 1-7 |
+| 350-351 | velocity to pitch, closed hat (6) and open hat (7) |
 
 Parameters above 255 are sent inside the firmware as a third CC page (status `0xD9`).
 
@@ -182,4 +224,4 @@ Parameters above 255 are sent inside the firmware as a third CC page (status `0x
 Everything above was built and tested in the desktop renderer, which runs the same engine code.
 These still need a check on the module: the new menu pages and their texts, loading samples from
 a real SD card (speed and memory), morphing between kits with the new parameters, and CPU load
-with all 7 voices and the FX running.
+with all 7 voices and the FX running, above all with the reverb.

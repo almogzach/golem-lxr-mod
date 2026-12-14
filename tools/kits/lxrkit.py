@@ -35,7 +35,7 @@ def _parse_params(path=PARAMS_H):
 
 P = _parse_params()
 END = P["END_OF_SOUND_PARAMETERS"]
-GOLEM_KIT_MARKER = 0x47
+GOLEM_KIT_MARKER = 0x48  # GolemParams.h
 
 # Clean starting point: no drive, no distortion, no bit crush, no LFOs, no
 # CV routings, velocity controls volume. Every kit starts from this.
@@ -77,6 +77,10 @@ def _base():
     b["PAR_FX_P4"] = 45           # feedback
     for v in range(1, 8):
         b[f"PAR_FX_SEND{v}"] = 0
+        b[f"PAR_SMP_START{v}"] = 0      # whole sample
+        b[f"PAR_SMP_LEN{v}"] = 127
+    b["PAR_HH6_VEL_PITCH"] = 0
+    b["PAR_HH7_VEL_PITCH"] = 0
     return b
 
 

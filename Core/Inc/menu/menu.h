@@ -279,6 +279,9 @@ enum NamesEnum
 	TEXT_MORPH_TARGET,
 	TEXT_CHOKE,			// GOLEM 2: open hat choke on/off
 	TEXT_FX_SEND,		// GOLEM 2: FX send amount
+	TEXT_SMP_START,		// GOLEM 2: user sample start
+	TEXT_SMP_LEN,		// GOLEM 2: user sample length
+	TEXT_VEL_PITCH,		// GOLEM 2: hat pitch follows velocity
 
 
 	NUM_NAMES
@@ -395,6 +398,9 @@ enum shortNamesEnum
 	SHORT_MORPH_TARGET,
 	SHORT_CHOKE,		// GOLEM 2
 	SHORT_FX_SEND,		// GOLEM 2
+	SHORT_SMP_START,	// GOLEM 2
+	SHORT_SMP_LEN,		// GOLEM 2
+	SHORT_VEL_PITCH,	// GOLEM 2
 
 	
 };
@@ -530,7 +536,10 @@ enum longNamesEnum
 	LONG_CV,
 	LONG_MORPH_TARGET,
 	LONG_CHOKE,			// GOLEM 2
-	LONG_FX_SEND		// GOLEM 2
+	LONG_FX_SEND,		// GOLEM 2
+	LONG_SMP_START,		// GOLEM 2
+	LONG_SMP_LEN,		// GOLEM 2
+	LONG_VEL_PITCH		// GOLEM 2
 	
 };
 

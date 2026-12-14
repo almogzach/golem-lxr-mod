@@ -167,13 +167,13 @@ const char ratioNames[][4] =
 //-----------------------------------------------------------------
 const char fxNames[][4] =
 {
-	{5},		//number of entries
+	{6},		//number of entries
 	{"off"},
 	{"drv"},
 	{"rng"},
 	{"cmp"},
 	{"del"},
-	//{"rev"}
+	{"rev"},	// GOLEM 2: reverb enabled
 };
 //-----------------------------------------------------------------
 const char distNames[][4] =
@@ -525,6 +525,9 @@ const char shortNames[][4]  =
 	{"mtg"},
 	{"chk"},	// GOLEM 2: choke
 	{"snd"},	// GOLEM 2: FX send
+	{"sta"},	// GOLEM 2: sample start
+	{"len"},	// GOLEM 2: sample length
+	{"vpt"},	// GOLEM 2: hat velocity to pitch
 
 };
 //-----------------------------------------------------------------
@@ -662,6 +665,9 @@ const char longNames[][16] =
 	{"MrphTrgt"},
 	{"HH Choke"},	// GOLEM 2
 	{"FX Send"},	// GOLEM 2
+	{"SmpStart"},	// GOLEM 2
+	{"SmpLen"},	// GOLEM 2
+	{"VelPitch"},	// GOLEM 2
 };
 
 

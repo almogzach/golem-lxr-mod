@@ -261,6 +261,9 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_MORPH_TARGET, CAT_SOUND, LONG_MORPH_TARGET},/*TEXT_MORPH_TARGET*/
 		{SHORT_CHOKE, CAT_VOICE, LONG_CHOKE},/*TEXT_CHOKE*/ // GOLEM 2
 		{SHORT_FX_SEND, CAT_FX, LONG_FX_SEND},/*TEXT_FX_SEND*/ // GOLEM 2
+		{SHORT_SMP_START, CAT_TRANS, LONG_SMP_START},/*TEXT_SMP_START*/ // GOLEM 2
+		{SHORT_SMP_LEN, CAT_TRANS, LONG_SMP_LEN},/*TEXT_SMP_LEN*/ // GOLEM 2
+		{SHORT_VEL_PITCH, CAT_VOICE, LONG_VEL_PITCH},/*TEXT_VEL_PITCH*/ // GOLEM 2
 
 
 
@@ -615,6 +618,22 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_FX_SEND5*/			DTYPE_0B127,
 		/*PAR_FX_SEND6*/			DTYPE_0B127,
 		/*PAR_FX_SEND7*/			DTYPE_0B127,
+		/*PAR_SMP_START1*/		DTYPE_0B127,
+		/*PAR_SMP_START2*/		DTYPE_0B127,
+		/*PAR_SMP_START3*/		DTYPE_0B127,
+		/*PAR_SMP_START4*/		DTYPE_0B127,
+		/*PAR_SMP_START5*/		DTYPE_0B127,
+		/*PAR_SMP_START6*/		DTYPE_0B127,
+		/*PAR_SMP_START7*/		DTYPE_0B127,
+		/*PAR_SMP_LEN1*/		DTYPE_0B127,
+		/*PAR_SMP_LEN2*/		DTYPE_0B127,
+		/*PAR_SMP_LEN3*/		DTYPE_0B127,
+		/*PAR_SMP_LEN4*/		DTYPE_0B127,
+		/*PAR_SMP_LEN5*/		DTYPE_0B127,
+		/*PAR_SMP_LEN6*/		DTYPE_0B127,
+		/*PAR_SMP_LEN7*/		DTYPE_0B127,
+		/*PAR_HH6_VEL_PITCH*/		DTYPE_0B127,
+		/*PAR_HH7_VEL_PITCH*/		DTYPE_0B127,
 
 
 	    /*PAR_ROLL*/ 			DTYPE_MENU | (MENU_ROLL_RATES<<8),
@@ -1773,7 +1792,7 @@ void menu_repaintGeneric()
 				// GOLEM 2: show the file name of a user sample on the left of the bottom row
 				if((menuId == MENU_WAVEFORM) && (curParmVal >= waveformNames[0][0]))
 				{
-					const char* name = userSamples_getName((uint8_t)(curParmVal - waveformNames[0][0]));
+					const char* name = userSamples_getVoiceName(golem_sampleVoiceForParam(parNr), (uint8_t)(curParmVal - waveformNames[0][0]));
 					if(name) memcpy(&editDisplayBuffer[1][0], name, strlen(name));
 				}
 			}
@@ -2783,6 +2802,15 @@ void menu_handleSongMenu(int8_t inc, uint8_t btnClicked)
 }
 #endif
 // given a menu id returns the number of entries
+// GOLEM 2: the waveform list of a voice ends with that voice's user samples
+static uint8_t menu_maxEntriesForParam(uint8_t menuId, uint16_t paramNr)
+{
+	if(menuId == MENU_WAVEFORM)
+	{
+		return (uint8_t)(waveformNames[0][0] + userSamples_getVoiceCount(golem_sampleVoiceForParam(paramNr)));
+	}
+	return getMaxEntriesForMenu(menuId);
+}
 static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 {
 	switch(menuId) // clever GCC. no need to use pgm_read_byte
@@ -2811,7 +2839,7 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_NEXT_PATTERN:
 		return nextPatternNames[0][0];
 	case MENU_WAVEFORM:
-		return (uint8_t)(waveformNames[0][0] + menu_numSamples);
+		return waveformNames[0][0];
 	case MENU_ROLL_RATES:
 		return rollRateNames[0][0];
 	case MENU_MIDI_ROUTING:
@@ -3314,7 +3342,7 @@ static void menu_encoderChangeParameter(int8_t inc)
 		//get the used menu (upper 4 bit)
 		const uint8_t menuId = parameter_dtypes[paramNr] >> 8;
 		//get the number of entries
-		uint8_t numEntries = getMaxEntriesForMenu(menuId);
+		uint8_t numEntries = menu_maxEntriesForParam(menuId, paramNr);
 		if(*paramValue >= numEntries)
 			*paramValue = (uint8_t)(numEntries-1);
 
@@ -4189,7 +4217,7 @@ static uint8_t limitPotValue(int8_t diff, uint16_t paramNr)
 		//get the used menu (upper 4 bit)
 		const uint8_t menuId = parameter_dtypes[paramNr] >> 8;
 		//get the number of entries
-		uint8_t numEntries=getMaxEntriesForMenu(menuId);
+		uint8_t numEntries=menu_maxEntriesForParam(menuId, paramNr);
 		//return (uint8_t)(frac * (numEntries-1));
 		if(newValue > (numEntries-1)) newValue = (numEntries-1);
 	}
@@ -4273,7 +4301,7 @@ static uint8_t getDtypeValue(uint8_t value, uint16_t paramNr)
 		//get the used menu (upper 4 bit)
 		const uint8_t menuId = pgm_read_word(&parameter_dtypes[paramNr]) >> 8;
 		//get the number of entries
-		uint8_t numEntries=getMaxEntriesForMenu(menuId);
+		uint8_t numEntries=menu_maxEntriesForParam(menuId, paramNr);
 		return (uint8_t)(frac * (numEntries-1));
 	}
 

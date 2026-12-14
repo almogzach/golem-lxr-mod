@@ -39,7 +39,7 @@
 #include "Soundengine/GolemParams.h"
 
 extern uint8_t activeParameters[NUM_PARAMS];
-uint8_t userSamples_hostAdd(const int16_t* frames, uint32_t length, uint32_t rate, const char* name);
+uint8_t userSamples_hostAdd(const int16_t* frames, uint32_t length, uint32_t rate, const char* name, uint8_t owner);
 void voiceControl_start();
 
 #define FS 44100
@@ -147,7 +147,7 @@ int main(int argc, char** argv)
 {
 	if(argc < 4)
 	{
-		fprintf(stderr, "usage: %s <kit.snd> <score.txt> <out.wav> [-t seconds] [-p param=value] [-s sample.wav]\n", argv[0]);
+		fprintf(stderr, "usage: %s <kit.snd> <score.txt> <out.wav> [-t seconds] [-p param=value] [-s sample.wav[@voice]]\n", argv[0]);
 		return 1;
 	}
 
@@ -166,10 +166,18 @@ int main(int argc, char** argv)
 	{
 		if(!strcmp(argv[i], "-s") && i+1 < argc)
 		{
+			// -s file.wav       shared sample (like a file in /SAMPLES)
+			// -s file.wav@3     sample of voice 3 (like a file in /SAMPLES/3)
+			char path[512];
+			strncpy(path, argv[i+1], sizeof(path)-1);
+			path[sizeof(path)-1] = 0;
+			uint8_t owner = 0;
+			char* at = strrchr(path, '@');
+			if(at) { owner = (uint8_t)atoi(at+1); *at = 0; if(owner > 7) owner = 0; }
 			int16_t* fr; uint32_t n, rate = 44100;
-			if(!loadWav16(argv[i+1], &fr, &n, &rate)) { fprintf(stderr, "cannot read %s (16 bit PCM WAV only)\n", argv[i+1]); return 1; }
-			const char* base = strrchr(argv[i+1], '/');
-			userSamples_hostAdd(fr, n, rate, base ? base+1 : argv[i+1]);
+			if(!loadWav16(path, &fr, &n, &rate)) { fprintf(stderr, "cannot read %s (16 bit PCM WAV only)\n", path); return 1; }
+			const char* base = strrchr(path, '/');
+			userSamples_hostAdd(fr, n, rate, base ? base+1 : path, owner);
 			free(fr);
 			i++;
 		}

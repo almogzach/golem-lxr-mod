@@ -12,6 +12,7 @@
  */
 
 
+#include "Soundengine/DSPAudio/UserSamples.h"
 #include <Soundengine/TriggerProcessor.h>
 #include "Soundengine/DSPAudio/CymbalVoice.h"
 #include "Soundengine/DSPAudio/squareRootLut.h"
@@ -37,6 +38,9 @@ void Cymbal_init()
 	//initOnePole(&cymbalVoice.FaderVolumeFilter);
 	//setOnePoleCoef(&cymbalVoice.FaderVolumeFilter,0.1);
 	cymbalVoice.cvFreq = 0.5;
+	cymbalVoice.osc.sampleVoice = 4;		// GOLEM 2
+	cymbalVoice.modOsc.sampleVoice = 4;
+	cymbalVoice.modOsc2.sampleVoice = 4;
 	SnapEg_init(&cymbalVoice.snapEg);
 	Cymbal_setPan(0);
 	cymbalVoice.vol = 0.8f;
@@ -122,6 +126,9 @@ void Cymbal_trigger( const uint8_t vel, const uint8_t note)
 
 	cymbalVoice.modOsc.phase = 0;
 	cymbalVoice.modOsc2.phase = 0;
+	userSamples_retrigger(&cymbalVoice.osc);		// GOLEM 2
+	userSamples_retrigger(&cymbalVoice.modOsc);
+	userSamples_retrigger(&cymbalVoice.modOsc2);
 
 	osc_setBaseNote(&cymbalVoice.osc,note);
 	osc_setBaseNote(&cymbalVoice.modOsc,note);

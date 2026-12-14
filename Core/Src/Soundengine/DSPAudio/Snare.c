@@ -13,6 +13,7 @@
 
 
 
+#include "Soundengine/DSPAudio/UserSamples.h"
 #include <Soundengine/TriggerProcessor.h>
 #include "Soundengine/DSPAudio/Snare.h"
 #include "Soundengine/DSPAudio/squareRootLut.h"
@@ -38,6 +39,7 @@ void Snare_init()
 
 	SnapEg_init(&snareVoice.snapEg);
 	Snare_setPan(0);
+	snareVoice.osc.sampleVoice = 3;		// GOLEM 2
 	snareVoice.vol = 0.8f;
 	snareVoice.cvFreq = 0.5f;
 	//snareVoice.panModifier = 1.f;
@@ -108,6 +110,7 @@ void Snare_trigger(const uint8_t vel, const uint8_t note)
 		snareVoice.osc.phase = (0xff<<22)*offset;
 	else
 		snareVoice.osc.phase = 0;
+	userSamples_retrigger(&snareVoice.osc);		// GOLEM 2
 
 	DecayEg_trigger(&snareVoice.oscPitchEg);
 	slopeEg2_trigger(&snareVoice.oscVolEg);

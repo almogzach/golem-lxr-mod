@@ -75,6 +75,8 @@ typedef struct HiHatStruct
 	float cvFreq;
 
 	float velocity; //last accent value
+	float veloPitchAmount;	// GOLEM 2: 0..1, soft hits up to 12 semitones lower
+	float veloPitch;		// GOLEM 2: pitch factor of the current hit
 
 } HiHatVoice;
 

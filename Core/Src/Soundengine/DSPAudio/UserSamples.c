@@ -3,7 +3,9 @@
  *
  * GOLEM 2: user samples loaded from the SD card into RAM.
  *
- * - Folder: /SAMPLES on the SD card, files *.WAV (8.3 file names, sorted by name).
+ * - Folders on the SD card: /SAMPLES/1 ... /SAMPLES/7 hold the samples of voice 1..7,
+ *   files directly in /SAMPLES are shared by all voices. *.WAV, 8.3 file names, sorted by name.
+ * - The waveform list of a voice shows its own samples first, then the shared ones.
  * - Formats: PCM 8, 16, 24 or 32 bit and 32 bit float, mono or stereo (mixed to mono),
  *   any sample rate (played back at the right speed).
  * - Up to USER_SAMPLE_MAX_FILES files and USER_SAMPLE_POOL_FRAMES frames in total
@@ -36,35 +38,97 @@ static UserSample userSamples[USER_SAMPLE_MAX_FILES];
 static uint8_t userSampleCount = 0;
 static uint32_t userSamplePoolUsed = 0;
 
+// per voice list of sample indices: the voice's own samples first, then the shared ones
+static uint8_t voiceList[USER_SAMPLE_VOICES][USER_SAMPLE_MAX_FILES];
+static uint8_t voiceListCount[USER_SAMPLE_VOICES];
+
+// per voice start and length (0..1)
+static float voiceStart[USER_SAMPLE_VOICES]		= {0,0,0,0,0,0,0};
+static float voiceLength[USER_SAMPLE_VOICES]	= {1,1,1,1,1,1,1};
+
+//-----------------------------------------------------------
+static void userSamples_buildLists(void)
+{
+	for(uint8_t v=0; v<USER_SAMPLE_VOICES; v++)
+	{
+		uint8_t n = 0;
+		// own folder first, then shared (samples are already sorted by name within a folder)
+		for(uint8_t i=0; i<userSampleCount; i++)
+			if(userSamples[i].owner == v+1) voiceList[v][n++] = i;
+		for(uint8_t i=0; i<userSampleCount; i++)
+			if(userSamples[i].owner == 0) voiceList[v][n++] = i;
+		voiceListCount[v] = n;
+	}
+}
 //-----------------------------------------------------------
 uint8_t userSamples_getCount(void)
 {
 	return userSampleCount;
 }
 //-----------------------------------------------------------
-const char* userSamples_getName(uint8_t idx)
+uint8_t userSamples_getVoiceCount(uint8_t voice)
 {
-	if(idx >= userSampleCount) return 0;
-	return userSamples[idx].name;
+	if(voice >= USER_SAMPLE_VOICES) return 0;
+	return voiceListCount[voice];
 }
 //-----------------------------------------------------------
-int16_t userSamples_indexFromWaveform(uint8_t waveform)
+const char* userSamples_getVoiceName(uint8_t voice, uint8_t idx)
 {
-	if(waveform < NUM_OSC_WAVEFORMS) return -1;
-	const uint8_t idx = (uint8_t)(waveform - NUM_OSC_WAVEFORMS);
-	if(idx >= userSampleCount) return -1;
-	return idx;
+	if(voice >= USER_SAMPLE_VOICES || idx >= voiceListCount[voice]) return 0;
+	return userSamples[voiceList[voice][idx]].name;
+}
+//-----------------------------------------------------------
+static const UserSample* userSamples_fromOsc(const OscInfo* osc)
+{
+	if(osc->waveform < NUM_OSC_WAVEFORMS) return 0;
+	const uint8_t v = osc->sampleVoice < USER_SAMPLE_VOICES ? osc->sampleVoice : 0;
+	const uint8_t idx = (uint8_t)(osc->waveform - NUM_OSC_WAVEFORMS);
+	if(idx >= voiceListCount[v]) return 0;
+	return &userSamples[voiceList[v][idx]];
+}
+//-----------------------------------------------------------
+void userSamples_setStart(uint8_t voice, float start)
+{
+	if(voice < USER_SAMPLE_VOICES) voiceStart[voice] = start < 0.f ? 0.f : (start > 1.f ? 1.f : start);
+}
+//-----------------------------------------------------------
+void userSamples_setLength(uint8_t voice, float length)
+{
+	if(voice < USER_SAMPLE_VOICES) voiceLength[voice] = length < 0.f ? 0.f : (length > 1.f ? 1.f : length);
+}
+//-----------------------------------------------------------
+// first and end frame of the part of the sample that plays
+static void userSamples_range(const OscInfo* osc, const UserSample* s, uint32_t* first, uint32_t* end)
+{
+	const uint8_t v = osc->sampleVoice < USER_SAMPLE_VOICES ? osc->sampleVoice : 0;
+	const uint32_t last = s->length - 1;	// last frame we may interpolate from
+	uint32_t f = (uint32_t)(voiceStart[v] * (float)last);
+	if(f >= last) f = last - 1;
+	// length is a fraction of what is left after the start point
+	uint32_t e = f + 1 + (uint32_t)(voiceLength[v] * (float)(last - f - 1));
+	if(e > last) e = last;
+	*first = f;
+	*end = e;
+}
+//-----------------------------------------------------------
+void userSamples_retrigger(OscInfo* osc)
+{
+	const UserSample* s = userSamples_fromOsc(osc);
+	if(!s) return;
+	uint32_t first, end;
+	userSamples_range(osc, s, &first, &end);
+	osc->phase = first << USER_SAMPLE_FRAC_BITS;
 }
 //-----------------------------------------------------------
 void userSamples_setFreq(OscInfo* osc, float currentFreq)
 {
-	const int16_t idx = userSamples_indexFromWaveform(osc->waveform);
-	if(idx < 0)
+	const UserSample* s = userSamples_fromOsc(osc);
+	if(!s)
 	{
 		osc->phaseInc = 0;
 		return;
 	}
-	float speed = (currentFreq / MidiNoteFrequencies[USER_SAMPLE_ROOT_NOTE]) * userSamples[idx].rateRatio;
+	float speed = (currentFreq / MidiNoteFrequencies[USER_SAMPLE_ROOT_NOTE]) * s->rateRatio;
 	if(speed < 0.f) speed = 0.f;
 	if(speed > 32.f) speed = 32.f;
 	osc->phaseInc = (uint32_t)(speed * (float)(1u<<USER_SAMPLE_FRAC_BITS));
@@ -72,26 +136,28 @@ void userSamples_setFreq(OscInfo* osc, float currentFreq)
 //-----------------------------------------------------------
 void userSamples_calcBlock(OscInfo* osc, int16_t* buf, const uint8_t size, const float gain)
 {
-	const int16_t idx = userSamples_indexFromWaveform(osc->waveform);
-	if(idx < 0)
+	const UserSample* s = userSamples_fromOsc(osc);
+	if(!s)
 	{
 		memset(buf, 0, size*sizeof(int16_t));
 		osc->output = 0;
 		return;
 	}
 
-	const int16_t* data = userSamples[idx].data;
-	// the last frame index we may interpolate from
-	const uint32_t lastFrame = userSamples[idx].length - 1;
+	const int16_t* data = s->data;
+	uint32_t first, end;
+	userSamples_range(osc, s, &first, &end);
 	const uint32_t fracMask = (1u<<USER_SAMPLE_FRAC_BITS) - 1;
 	const float fracScale = 1.f / (float)(1u<<USER_SAMPLE_FRAC_BITS);
+	// fade the last 2 ms so a shortened sample does not click when it stops
+	const float fadeFrames = 0.002f * REAL_FS * s->rateRatio;
 
 	uint32_t phase = osc->phase;
 	for(uint8_t i=0; i<size; i++)
 	{
 		const uint32_t pos = phase >> USER_SAMPLE_FRAC_BITS;
 		int16_t out;
-		if(pos >= lastFrame)
+		if(pos >= end)
 		{
 			// one shot finished: stay silent until the next trigger resets the phase
 			out = 0;
@@ -101,7 +167,10 @@ void userSamples_calcBlock(OscInfo* osc, int16_t* buf, const uint8_t size, const
 			const float frac = (float)(phase & fracMask) * fracScale;
 			const float a = data[pos];
 			const float b = data[pos+1];
-			out = (int16_t)(a + (b - a) * frac);
+			float y = a + (b - a) * frac;
+			const float left = (float)(end - pos);
+			if(left < fadeFrames) y *= left / fadeFrames;
+			out = (int16_t)y;
 			phase += osc->phaseInc;
 		}
 		osc->output = out;
@@ -111,11 +180,12 @@ void userSamples_calcBlock(OscInfo* osc, int16_t* buf, const uint8_t size, const
 }
 
 //-----------------------------------------------------------
-// WAV loading
+// loading
 //-----------------------------------------------------------
 #ifdef USER_SAMPLES_HOST_BUILD
-// desktop renderer (tools/golem-render): add a sample that was already decoded
-uint8_t userSamples_hostAdd(const int16_t* frames, uint32_t length, uint32_t rate, const char* name)
+// desktop renderer (tools/golem-render): add a sample that was already decoded.
+// owner 0 = shared, 1..7 = voice folder
+uint8_t userSamples_hostAdd(const int16_t* frames, uint32_t length, uint32_t rate, const char* name, uint8_t owner)
 {
 	if(userSampleCount >= USER_SAMPLE_MAX_FILES || length < 2) return 0;
 	const uint32_t space = USER_SAMPLE_POOL_FRAMES - userSamplePoolUsed;
@@ -126,9 +196,11 @@ uint8_t userSamples_hostAdd(const int16_t* frames, uint32_t length, uint32_t rat
 	s->data = &userSamplePool[userSamplePoolUsed];
 	s->length = length;
 	s->rateRatio = (float)rate / REAL_FS;
+	s->owner = owner;
 	strncpy(s->name, name, 8);
 	s->name[8] = 0;
 	userSamplePoolUsed += length;
+	userSamples_buildLists();
 	return 1;
 }
 #else
@@ -266,18 +338,15 @@ static uint8_t userSamples_isWav(const char* name)
 	return (dot[1]=='W' || dot[1]=='w') && (dot[2]=='A' || dot[2]=='a') && (dot[3]=='V' || dot[3]=='v') && dot[4]==0;
 }
 
-uint8_t userSamples_loadFromSd(void)
+
+/** read the sorted WAV file names of one folder. returns the number of names */
+static uint8_t userSamples_scanFolder(const char* folder, char names[][13], uint8_t maxNames)
 {
-	static char names[USER_SAMPLE_MAX_FILES][13];
 	uint8_t numNames = 0;
-
-	userSampleCount = 0;
-	userSamplePoolUsed = 0;
-
 	DIR dir;
 	FILINFO fno;
-	if(f_opendir(&dir, "/SAMPLES") != FR_OK) return 0;
-	while(numNames < USER_SAMPLE_MAX_FILES)
+	if(f_opendir(&dir, folder) != FR_OK) return 0;
+	while(numNames < maxNames)
 	{
 		if(f_readdir(&dir, &fno) != FR_OK || fno.fname[0] == 0) break;
 		if(fno.fattrib & (AM_DIR | AM_HID | AM_SYS)) continue;
@@ -289,7 +358,7 @@ uint8_t userSamples_loadFromSd(void)
 	}
 	f_closedir(&dir);
 
-	// sort by file name (insertion sort, at most 32 entries)
+	// sort by file name (insertion sort)
 	for(uint8_t i=1; i<numNames; i++)
 	{
 		char tmp[13];
@@ -302,23 +371,51 @@ uint8_t userSamples_loadFromSd(void)
 		}
 		memcpy(names[j+1], tmp, 13);
 	}
+	return numNames;
+}
 
-	char path[24];
-	for(uint8_t i=0; i<numNames; i++)
+uint8_t userSamples_loadFromSd(void)
+{
+	static char names[USER_SAMPLE_MAX_FILES][13];
+
+	userSampleCount = 0;
+	userSamplePoolUsed = 0;
+
+	// voice folders 1..7 first, then the shared files in /SAMPLES
+	const uint8_t order[USER_SAMPLE_VOICES+1] = {1,2,3,4,5,6,7,0};
+	for(uint8_t k=0; k<sizeof(order); k++)
 	{
-		strcpy(path, "/SAMPLES/");
-		strcat(path, names[i]);
-		UserSample* s = &userSamples[userSampleCount];
-		if(userSamples_loadWav(path, s))
+		const uint8_t owner = order[k];
+		char folder[16];
+		strcpy(folder, "/SAMPLES");
+		if(owner)
 		{
-			// display name: file name without extension
-			uint8_t k=0;
-			for(; k<8 && names[i][k] && names[i][k] != '.'; k++) s->name[k] = names[i][k];
-			s->name[k] = 0;
-			userSampleCount++;
+			folder[8] = '/';
+			folder[9] = (char)('0' + owner);
+			folder[10] = 0;
 		}
-		if(userSamplePoolUsed >= USER_SAMPLE_POOL_FRAMES) break;
+		const uint8_t numNames = userSamples_scanFolder(folder, names, (uint8_t)(USER_SAMPLE_MAX_FILES - userSampleCount));
+
+		char path[32];
+		for(uint8_t i=0; i<numNames; i++)
+		{
+			if(userSamplePoolUsed >= USER_SAMPLE_POOL_FRAMES) break;
+			strcpy(path, folder);
+			strcat(path, "/");
+			strcat(path, names[i]);
+			UserSample* s = &userSamples[userSampleCount];
+			if(userSamples_loadWav(path, s))
+			{
+				// display name: file name without extension
+				uint8_t c=0;
+				for(; c<8 && names[i][c] && names[i][c] != '.'; c++) s->name[c] = names[i][c];
+				s->name[c] = 0;
+				s->owner = owner;
+				userSampleCount++;
+			}
+		}
 	}
+	userSamples_buildLists();
 	return userSampleCount;
 }
 #endif

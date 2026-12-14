@@ -13,6 +13,8 @@
 
 
 
+#include <math.h>
+#include "Soundengine/DSPAudio/UserSamples.h"
 #include <Soundengine/TriggerProcessor.h>
 #include "Soundengine/DSPAudio/HiHat.h"
 #include "Soundengine/DSPAudio/squareRootLut.h"
@@ -56,6 +58,8 @@ static void hh_init(HiHatVoice* h)
 
 	h->fmModAmount1 = 0.5f;
 	h->fmModAmount2 = 0.5f;
+	h->veloPitchAmount = 0.f;
+	h->veloPitch = 1.f;
 
 	setDistortionShape(&h->distortion, 0.f);
 
@@ -96,6 +100,8 @@ void HiHat_init()
 {
 	hh_init(&hatVoice);
 	hh_init(&hatVoice2);
+	hatVoice.osc.sampleVoice = hatVoice.modOsc.sampleVoice = hatVoice.modOsc2.sampleVoice = 5;
+	hatVoice2.osc.sampleVoice = hatVoice2.modOsc.sampleVoice = hatVoice2.modOsc2.sampleVoice = 6;
 	hatVoice2.isOpen = 1;
 	hatVoice2_choke = 1;
 }
@@ -127,6 +133,8 @@ void HiHat_setCv1VOct(float oct)
 static void hh_trigger(HiHatVoice* h, uint8_t vel, uint8_t isOpen, const uint8_t note)
 {
 	h->velocity = vel/127.f;
+	// GOLEM 2: like a real hat, softer hits sound lower (amount 1 = 12 semitones at velocity 0)
+	h->veloPitch = exp2f(-h->veloPitchAmount * (1.f - h->velocity));
 
 	float offset = 1;
 	if(h->transGen.waveform==1) //offset mode
@@ -142,6 +150,9 @@ static void hh_trigger(HiHatVoice* h, uint8_t vel, uint8_t isOpen, const uint8_t
 
 	h->modOsc.phase = 0;
 	h->modOsc2.phase = 0;
+	userSamples_retrigger(&h->osc);		// GOLEM 2
+	userSamples_retrigger(&h->modOsc);
+	userSamples_retrigger(&h->modOsc2);
 
 	osc_setBaseNote(&h->osc,note);
 	osc_setBaseNote(&h->modOsc,note);
@@ -199,8 +210,14 @@ IN_ITCM_RAM static void hh_calcAsync(HiHatVoice* h)
 	if(h->transGen.waveform == 0)
 	{
 		const float snapVal = SnapEg_calc(&h->snapEg, h->transGen.pitch);
-		h->osc.pitchMod = 1 + snapVal*h->transGen.volume;
+		h->osc.pitchMod = (1 + snapVal*h->transGen.volume) * h->veloPitch;
 	}
+	else
+	{
+		h->osc.pitchMod = h->veloPitch;
+	}
+	h->modOsc.pitchMod = h->veloPitch;
+	h->modOsc2.pitchMod = h->veloPitch;
 
 	osc_setFreq(&h->osc);
 	osc_setFreq(&h->modOsc);

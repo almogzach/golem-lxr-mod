@@ -445,6 +445,26 @@ enum ParamEnums
 	PAR_FX_SEND6,
 	PAR_FX_SEND7,				//335
 
+	// User sample start and length for each voice (applies to every oscillator of the voice
+	// that plays a sample). Start 0 = beginning, length 127 = up to the end of the file.
+	PAR_SMP_START1,				//336
+	PAR_SMP_START2,
+	PAR_SMP_START3,
+	PAR_SMP_START4,
+	PAR_SMP_START5,
+	PAR_SMP_START6,
+	PAR_SMP_START7,
+	PAR_SMP_LEN1,				//343
+	PAR_SMP_LEN2,
+	PAR_SMP_LEN3,
+	PAR_SMP_LEN4,
+	PAR_SMP_LEN5,
+	PAR_SMP_LEN6,
+	PAR_SMP_LEN7,
+	// Hi-hat pitch follows velocity: 0 = off, 127 = soft hits up to 12 semitones lower
+	PAR_HH6_VEL_PITCH,			//350
+	PAR_HH7_VEL_PITCH,			//351
+
 	//#########################################
 	//######## End of sound Parameters ########
 	//#########################################

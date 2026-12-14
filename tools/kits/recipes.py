@@ -177,7 +177,7 @@ def cymbal(*, kind="crash", hz=None, decay_s=None, fhz=None, ftype=None, reso=6,
 
 def hats(*, hz=3136, g1=0.47, g2=0.70, closed_s=0.11, open_s=0.75,
          fc=9000, ftype=UBP, reso=0, click_vol=20, closed_vol=100, open_vol=100, pan_x=-0.25,
-         choke=True, open_fc=None):
+         choke=True, open_fc=None, vel_pitch=22):
     """Closed hat (voice 6) and open hat (voice 7) built from the same metal.
 
     Square carrier with a noise and a square modulator at 1.414 and 2.12 times
@@ -206,5 +206,7 @@ def hats(*, hz=3136, g1=0.47, g2=0.70, closed_s=0.11, open_s=0.75,
         "PAR_HH7_TRANS_WAVE": T_HAT, "PAR_HH7_TRANS_VOL": click_vol, "PAR_HH7_TRANS_FREQ": tpitch(0.9),
         "PAR_HH7_VOL": open_vol, "PAR_HH7_PAN": pan(pan_x),
         "PAR_HH7_CHOKE": 1 if choke else 0,
+        # soft hits a little lower, like a real hat (about 2 semitones at the softest)
+        "PAR_HH6_VEL_PITCH": vel_pitch, "PAR_HH7_VEL_PITCH": vel_pitch,
     }
     return p

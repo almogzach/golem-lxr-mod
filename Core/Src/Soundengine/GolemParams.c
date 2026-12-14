@@ -19,6 +19,7 @@
 #include "Soundengine/DSPAudio/HiHat.h"
 #include "Soundengine/DSPAudio/mixer.h"
 #include "Soundengine/MIDI/valueShaper.h"
+#include "Soundengine/DSPAudio/UserSamples.h"
 
 //-----------------------------------------------------------------------------------
 uint8_t golem_isGolemParam(uint16_t paramNr)
@@ -29,6 +30,21 @@ uint8_t golem_isGolemParam(uint16_t paramNr)
 uint8_t golem_isMorphExcluded(uint16_t paramNr)
 {
 	return (paramNr == PAR_HH7_VALID) || (paramNr == PAR_HH7_AUDIO_OUT) || (paramNr == PAR_HH7_CHOKE);
+}
+//-----------------------------------------------------------------------------------
+uint8_t golem_sampleVoiceForParam(uint16_t paramNr)
+{
+	switch(paramNr)
+	{
+	case PAR_OSC_WAVE_DRUM1: case PAR_MOD_WAVE_DRUM1:					return 0;
+	case PAR_OSC_WAVE_DRUM2: case PAR_MOD_WAVE_DRUM2:					return 1;
+	case PAR_OSC_WAVE_DRUM3: case PAR_MOD_WAVE_DRUM3:					return 2;
+	case PAR_OSC_WAVE_SNARE:											return 3;
+	case PAR_WAVE1_CYM: case PAR_WAVE2_CYM: case PAR_WAVE3_CYM:			return 4;
+	case PAR_WAVE1_HH: case PAR_WAVE2_HH: case PAR_WAVE3_HH:			return 5;
+	case PAR_HH7_WAVE1: case PAR_HH7_WAVE2: case PAR_HH7_WAVE3:			return 6;
+	default:															return 0xff;
+	}
 }
 //-----------------------------------------------------------------------------------
 void golem_setParam(uint16_t paramNr, uint8_t itg)
@@ -98,6 +114,19 @@ void golem_setParam(uint16_t paramNr, uint8_t itg)
 		mixer_fxSend[paramNr - PAR_FX_SEND1] = flt;
 		break;
 
+	case PAR_SMP_START1: case PAR_SMP_START2: case PAR_SMP_START3: case PAR_SMP_START4:
+	case PAR_SMP_START5: case PAR_SMP_START6: case PAR_SMP_START7:
+		userSamples_setStart((uint8_t)(paramNr - PAR_SMP_START1), flt);
+		break;
+
+	case PAR_SMP_LEN1: case PAR_SMP_LEN2: case PAR_SMP_LEN3: case PAR_SMP_LEN4:
+	case PAR_SMP_LEN5: case PAR_SMP_LEN6: case PAR_SMP_LEN7:
+		userSamples_setLength((uint8_t)(paramNr - PAR_SMP_LEN1), flt);
+		break;
+
+	case PAR_HH6_VEL_PITCH:		hatVoice.veloPitchAmount = flt;						break;
+	case PAR_HH7_VEL_PITCH:		hatVoice2.veloPitchAmount = flt;					break;
+
 	default:
 		break;
 	}
@@ -136,7 +165,9 @@ static const uint16_t hihat7FromVoice6[][2] =
 //-----------------------------------------------------------------------------------
 void golem_upgradeKit(uint8_t* params)
 {
-	if(params[PAR_HH7_VALID] != GOLEM_KIT_MARKER)
+	if(params[PAR_HH7_VALID] == GOLEM_KIT_MARKER) return;
+
+	if(params[PAR_HH7_VALID] != GOLEM_KIT_MARKER_V1)
 	{
 		// Kit from the official firmware (or from Golem 1, which used these bytes for other
 		// settings): start voice 7 as a copy of the old shared hat and switch the sends off
@@ -149,8 +180,16 @@ void golem_upgradeKit(uint8_t* params)
 		{
 			params[p] = 0;
 		}
-		params[PAR_HH7_VALID] = GOLEM_KIT_MARKER;
 	}
+	// added after the first GOLEM 2 builds: whole samples, no hat velocity pitch
+	for(uint8_t v=0; v<7; v++)
+	{
+		params[PAR_SMP_START1 + v] = 0;
+		params[PAR_SMP_LEN1 + v] = 127;
+	}
+	params[PAR_HH6_VEL_PITCH] = 0;
+	params[PAR_HH7_VEL_PITCH] = 0;
+	params[PAR_HH7_VALID] = GOLEM_KIT_MARKER;
 }
 //-----------------------------------------------------------------------------------
 void golem_applyKitParams(uint8_t* params)
