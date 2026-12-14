@@ -344,13 +344,19 @@ if(sd_card_ok)
 	lcd_clear();
 	lcd_home();
 	lcd_string("Loading samples");
-	const uint8_t numSamples = userSamples_loadFromSd(main_sampleCopyProgress);
-	menu_setNumSamples(numSamples);
+	const uint8_t numFiles = userSamples_loadFromSd(main_sampleCopyProgress);
+	const uint8_t numLoaded = userSamples_getCount();
+	menu_setNumSamples(numFiles);
+	// how many files play, of how many found, and where they are kept
+	static const char* const storage[] = {"", "flash", "RAM only", "flash err"};
+	const uint8_t where = userSamples_getStorage();
+	char text[24];
+	snprintf(text, sizeof(text), "%d/%d %s          ", numLoaded, numFiles, where < 4 ? storage[where] : "");
+	text[16] = 0;
 	lcd_setcursor(0,2);
-	char text[17];
-	sprintf(text, "%d found", numSamples);
 	lcd_string(text);
-	if(numSamples) HAL_Delay(500);
+	// leave a problem on the screen a little longer
+	if(numFiles) HAL_Delay((numLoaded < numFiles || where != USER_SAMPLES_FLASH) ? 2500 : 700);
 }
 
 sprintf(currentFolder, "/proj00");

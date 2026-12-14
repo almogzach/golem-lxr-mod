@@ -2,7 +2,7 @@
  * UserSamples.h
  *
  * GOLEM 2: user samples. WAV files from the SAMPLES folder on the SD card are
- * loaded into RAM at start-up and can be chosen as the oscillator waveform of
+ * kept in the free flash (copied when the card changes) and RAM at start-up and can be chosen as the oscillator waveform of
  * a voice (waveform values after "pwm", shown as s01, s02, ...).
  * /SAMPLES/1 ... /SAMPLES/7 belong to voice 1..7, files directly in /SAMPLES are shared.
  *
@@ -47,14 +47,31 @@ typedef struct
  *  samples that were loaded. Call once at start-up, before audio runs. */
 uint8_t userSamples_loadFromSd(void (*progress)(uint8_t percent));
 
-/** number of loaded samples (all folders) */
+/** number of samples that are loaded and can play (all folders) */
 uint8_t userSamples_getCount(void);
+
+/** number of sample files found on the card (up to USER_SAMPLE_MAX_FILES). Every file keeps its
+ *  place in the voice lists; a file that did not fit in memory is a silent entry. */
+uint8_t userSamples_getFileCount(void);
+
+/** where the samples are kept, for the start-up screen */
+enum
+{
+	USER_SAMPLES_NONE = 0,			/**< no sample files on the card */
+	USER_SAMPLES_FLASH,				/**< in flash (and RAM for what does not fit) */
+	USER_SAMPLES_RAM_ONLY,			/**< this chip has no free flash area: RAM only (about 3 s) */
+	USER_SAMPLES_RAM_FLASH_ERROR	/**< writing the flash failed: RAM only (about 3 s) */
+};
+uint8_t userSamples_getStorage(void);
 
 /** number of samples voice (0..6) can choose: its own folder plus the shared files */
 uint8_t userSamples_getVoiceCount(uint8_t voice);
 
 /** name (without extension) of entry idx in the list of voice (0..6), or 0 */
 const char* userSamples_getVoiceName(uint8_t voice, uint8_t idx);
+
+/** 1 if entry idx of the list of voice (0..6) is loaded and can play */
+uint8_t userSamples_isVoiceSampleLoaded(uint8_t voice, uint8_t idx);
 
 /** sample start (0..1) and length (0..1 of what is left after the start) of voice 0..6 */
 void userSamples_setStart(uint8_t voice, float start);

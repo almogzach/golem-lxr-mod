@@ -1798,8 +1798,19 @@ void menu_repaintGeneric()
 				// GOLEM 2: show the file name of a user sample on the left of the bottom row
 				if((menuId == MENU_WAVEFORM) && (curParmVal >= waveformNames[0][0]))
 				{
-					const char* name = userSamples_getVoiceName(golem_sampleVoiceForParam(parNr), (uint8_t)(curParmVal - waveformNames[0][0]));
-					if(name) memcpy(&editDisplayBuffer[1][0], name, strlen(name));
+					const uint8_t voice = golem_sampleVoiceForParam(parNr);
+					const uint8_t idx = (uint8_t)(curParmVal - waveformNames[0][0]);
+					const char* name = userSamples_getVoiceName(voice, idx);
+					if(name)
+					{
+						memcpy(&editDisplayBuffer[1][0], name, strlen(name));
+						// the file is on the card but did not fit in sample memory: it is silent
+						if(!userSamples_isVoiceSampleLoaded(voice, idx)) editDisplayBuffer[1][8] = '!';
+					}
+					else
+					{
+						memcpy(&editDisplayBuffer[1][0], "no file", 7);
+					}
 				}
 			}
 				break; // switch(parameters[parNr].dtype&0x0F) case DTYPE_MENU
@@ -2446,7 +2457,7 @@ void menu_handleLoadSaveMenu(int8_t inc, uint8_t btnClicked)
 					// GOLEM 2: apply the whole kit right away instead of one parameter per audio block,
 					// then blend in the morph target again if the morph is not at 0
 					preset_loadDrumsetRam(menu_selectedPresetNr[menu_saveOptions.category],0, 1);
-					if(activeParameters[PAR_MORPH]) preset_morph(activeParameters[PAR_MORPH], 1);
+					if(activeParameters[PAR_MORPH]) preset_morphNow(activeParameters[PAR_MORPH]);
 					menu_TargetVoiceGapIndex = getModTargetGapIndex(activeParameters[PAR_TARGET_LFO1 + menu_activeVoice]);
 
 					menu_loadedPresetNr[CURRENT_KIT] = menu_selectedPresetNr[menu_saveOptions.category];

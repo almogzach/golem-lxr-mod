@@ -66,7 +66,20 @@ static void userSamples_buildLists(void)
 //-----------------------------------------------------------
 uint8_t userSamples_getCount(void)
 {
+	uint8_t n = 0;
+	for(uint8_t i=0; i<userSampleCount; i++) n += userSamples[i].length >= 2;
+	return n;
+}
+//-----------------------------------------------------------
+uint8_t userSamples_getFileCount(void)
+{
 	return userSampleCount;
+}
+//-----------------------------------------------------------
+static uint8_t userSamplesStorage = USER_SAMPLES_NONE;
+uint8_t userSamples_getStorage(void)
+{
+	return userSamplesStorage;
 }
 //-----------------------------------------------------------
 uint8_t userSamples_getVoiceCount(uint8_t voice)
@@ -81,13 +94,20 @@ const char* userSamples_getVoiceName(uint8_t voice, uint8_t idx)
 	return userSamples[voiceList[voice][idx]].name;
 }
 //-----------------------------------------------------------
+uint8_t userSamples_isVoiceSampleLoaded(uint8_t voice, uint8_t idx)
+{
+	if(voice >= USER_SAMPLE_VOICES || idx >= voiceListCount[voice]) return 0;
+	return userSamples[voiceList[voice][idx]].length >= 2;
+}
+//-----------------------------------------------------------
 static const UserSample* userSamples_fromOsc(const OscInfo* osc)
 {
 	if(osc->waveform < NUM_OSC_WAVEFORMS) return 0;
 	const uint8_t v = osc->sampleVoice < USER_SAMPLE_VOICES ? osc->sampleVoice : 0;
 	const uint8_t idx = (uint8_t)(osc->waveform - NUM_OSC_WAVEFORMS);
 	if(idx >= voiceListCount[v]) return 0;
-	return &userSamples[voiceList[v][idx]];
+	const UserSample* s = &userSamples[voiceList[v][idx]];
+	return s->length >= 2 ? s : 0;	// a file that did not fit in memory keeps its place but is silent
 }
 //-----------------------------------------------------------
 void userSamples_setStart(uint8_t voice, float start)
@@ -245,10 +265,13 @@ _Static_assert(sizeof(FlashHeader) <= USER_SAMPLE_FLASH_HEADER, "flash sample ta
 // tools/golem-render/sdtest: flash emulated in RAM
 uint8_t userSamples_fakeFlash[USER_SAMPLE_FLASH_SIZE];
 uint32_t userSamples_flashEraseCount = 0;
-static uint8_t flash_available(void) { return 1; }
+uint8_t userSamples_testNoFlash = 0;		// test: chip without usable flash area
+uint8_t userSamples_testFlashFails = 0;		// test: erasing fails
+static uint8_t flash_available(void) { return !userSamples_testNoFlash; }
 static const uint8_t* flash_base(void) { return userSamples_fakeFlash; }
 static uint8_t flash_erase(void)
 {
+	if(userSamples_testFlashFails) return 0;
 	memset(userSamples_fakeFlash, 0xff, sizeof(userSamples_fakeFlash));
 	userSamples_flashEraseCount++;
 	return 1;
@@ -269,13 +292,25 @@ const UserSample* userSamples_testGet(uint8_t i) { return i < userSampleCount ? 
 const uint8_t* userSamples_testFlashBase(void) { return userSamples_fakeFlash; }
 #else
 #include "stm32f7xx_hal.h"
+// The samples use 512 KB at 0x08080000, just above the 480 KB the firmware may use.
+// Which sectors that is depends on the chip's flash size and on its single/dual bank setting
+// (option bit nDBANK), so it is worked out at run time:
+//   1 MB single bank: sectors 6-7 (256 KB each)    1 MB dual bank: bank 2 = sectors 12-19
+//   2 MB single bank: sectors 6-7 (256 KB each)    2 MB dual bank: sectors 8-11 (128 KB each)
+static uint8_t flash_sectors(uint32_t* first, uint32_t* count)
+{
+	const uint16_t sizeKb = *(const uint16_t*)FLASHSIZE_BASE;
+	const uint8_t dual = !(FLASH->OPTCR & FLASH_OPTCR_nDBANK);
+	if(sizeKb == 1024 && !dual)	{ *first = FLASH_SECTOR_6;  *count = 2; return 1; }
+	if(sizeKb == 1024 && dual)	{ *first = FLASH_SECTOR_12; *count = 8; return 1; }
+	if(sizeKb == 2048 && !dual)	{ *first = FLASH_SECTOR_6;  *count = 2; return 1; }
+	if(sizeKb == 2048 && dual)	{ *first = FLASH_SECTOR_8;  *count = 4; return 1; }
+	return 0;
+}
 static uint8_t flash_available(void)
 {
-	// only the layout we know: 1 MB, single bank (sectors 6 and 7 are 256 KB each at 0x08080000)
-	const uint16_t sizeKb = *(const uint16_t*)FLASHSIZE_BASE;
-	if(sizeKb != 1024) return 0;
-	if(!(FLASH->OPTCR & FLASH_OPTCR_nDBANK)) return 0;
-	return 1;
+	uint32_t first, count;
+	return flash_sectors(&first, &count);
 }
 static const uint8_t* flash_base(void) { return (const uint8_t*)USER_SAMPLE_FLASH_ADDR; }
 static uint8_t flash_erase(void)
@@ -284,13 +319,17 @@ static uint8_t flash_erase(void)
 	uint32_t err = 0;
 	memset(&e, 0, sizeof(e));
 	e.TypeErase		= FLASH_TYPEERASE_SECTORS;
-	e.Sector		= FLASH_SECTOR_6;
-	e.NbSectors		= 2;
+	if(!flash_sectors(&e.Sector, &e.NbSectors)) return 0;
 	e.VoltageRange	= FLASH_VOLTAGE_RANGE_3;
 	HAL_FLASH_Unlock();
 	__HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP | FLASH_FLAG_OPERR | FLASH_FLAG_WRPERR | FLASH_FLAG_PGAERR | FLASH_FLAG_PGPERR | FLASH_FLAG_ERSERR);
 	const HAL_StatusTypeDef res = HAL_FLASHEx_Erase(&e, &err);
-	return (res == HAL_OK) && (err == 0xFFFFFFFFu);
+	if((res != HAL_OK) || (err != 0xFFFFFFFFu)) return 0;
+	// check that the area really is erased
+	SCB_InvalidateDCache_by_Addr((uint32_t*)USER_SAMPLE_FLASH_ADDR, USER_SAMPLE_FLASH_SIZE);
+	const uint32_t* w = (const uint32_t*)USER_SAMPLE_FLASH_ADDR;
+	for(uint32_t i=0; i<USER_SAMPLE_FLASH_SIZE/4; i++) if(w[i] != 0xFFFFFFFFu) return 0;
+	return 1;
 }
 static uint8_t flash_program(uint32_t offset, const uint32_t* words, uint32_t n)
 {
@@ -633,11 +672,31 @@ static void userSamples_plan(uint32_t flashFrames)
 		if(wav_open(path, &w)) { frames[i] = w.frames; f_close(&userSampleFile); }
 		planFlash[i] = planRam[i] = 0;
 	}
+	// placement order: the shared files first (every voice can use them), then the voice folders
+	// taking turns (first file of each voice, then the second of each ...), so when memory runs
+	// out no voice loses all of its samples
+	uint8_t order[USER_SAMPLE_MAX_FILES];
+	uint8_t n = 0;
+	for(uint8_t i=0; i<numSampleFiles; i++) if(sampleFiles[i].owner == 0) order[n++] = i;
+	for(uint8_t round=0; n<numSampleFiles; round++)
+	{
+		for(uint8_t v=1; v<=USER_SAMPLE_VOICES; v++)
+		{
+			uint8_t k = 0;
+			for(uint8_t i=0; i<numSampleFiles; i++)
+			{
+				if(sampleFiles[i].owner != v) continue;
+				if(k++ == round) { order[n++] = i; break; }
+			}
+		}
+	}
+
 	uint32_t flashFree = flashFrames;
 	uint32_t ramFree = USER_SAMPLE_POOL_FRAMES;
 	uint8_t leftover[USER_SAMPLE_MAX_FILES];
-	for(uint8_t i=0; i<numSampleFiles; i++)
+	for(uint8_t j=0; j<numSampleFiles; j++)
 	{
+		const uint8_t i = order[j];
 		leftover[i] = 0;
 		// flash data is programmed 2 frames per word: an odd length uses one more frame
 		const uint32_t inFlash = (frames[i] + 1) & ~1u;
@@ -646,8 +705,9 @@ static void userSamples_plan(uint32_t flashFrames)
 		else if(frames[i] <= ramFree)	{ planRam[i] = frames[i]; ramFree -= frames[i]; }
 		else leftover[i] = 1;
 	}
-	for(uint8_t i=0; i<numSampleFiles; i++)
+	for(uint8_t j=0; j<numSampleFiles; j++)
 	{
+		const uint8_t i = order[j];
 		if(!leftover[i]) continue;
 		if(flashFree >= ramFree && flashFree >= 2)	{ planFlash[i] = flashFree & ~1u; flashFree = 0; }
 		else if(ramFree >= 2)						{ planRam[i] = ramFree; ramFree = 0; }
@@ -741,12 +801,21 @@ uint8_t userSamples_loadFromSd(void (*progress)(uint8_t percent))
 	{
 		// no flash (other chip layout, or writing failed): RAM only
 		userSamples_plan(0);
+		userSamplesStorage = numSampleFiles ? (flash_available() ? USER_SAMPLES_RAM_FLASH_ERROR : USER_SAMPLES_RAM_ONLY) : USER_SAMPLES_NONE;
+	}
+	else
+	{
+		userSamplesStorage = USER_SAMPLES_FLASH;
 	}
 
-	// sample table in load order: from flash, or from the card into RAM
+	// sample table, one entry per file in list order, so the s01, s02 ... numbers of a voice
+	// never depend on what fitted in memory: a file that did not fit is a silent entry
 	for(uint8_t i=0; i<numSampleFiles; i++)
 	{
 		UserSample* s = &userSamples[userSampleCount];
+		memset(s, 0, sizeof(*s));
+		s->owner = sampleFiles[i].owner;
+		userSamples_setName(s, sampleFiles[i].name);
 		if(inFlash[i])
 		{
 			const FlashEntry* e = &stored->entry[inFlash[i]-1];
@@ -758,8 +827,9 @@ uint8_t userSamples_loadFromSd(void (*progress)(uint8_t percent))
 			s->name[8] = 0;
 			userSampleCount++;
 		}
-		else if(planRam[i] && userSamples_loadToRam(i, s, planRam[i]))
+		else
 		{
+			if(planRam[i] && !userSamples_loadToRam(i, s, planRam[i])) s->length = 0;
 			userSampleCount++;
 		}
 	}

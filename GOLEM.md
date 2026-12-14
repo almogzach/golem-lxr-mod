@@ -87,9 +87,15 @@ The stock firmware has a plate reverb that was switched off. It is on again as F
 with pre-delay, decay, tone and reflection controls. While the reverb is selected, the snare,
 cymbal and hat filters switch to a cheaper version, as the stock code already did.
 
-The reverb is heavy: on a PC it makes the whole engine about 65% slower than with the delay.
-**Check it on the module** with all voices playing; if the audio crackles, the CPU is out of
-time and the reverb should not be used with that many voices.
+The reverb is the heaviest effect. Measured on an emulated Cortex-M7 (see `tools/golem-render/cpu`),
+one audio block of the stock load (6 voices, no FX) takes about 31% of the block time; 7 voices
+with all sends into the delay about 36%; with the reverb about 51%; and with every oscillator
+playing a sample and the reverb about 57%. These are instruction counts, not cycles, so the
+real margin is smaller, but there is room to spare. Still listen for crackles the first time.
+
+The FX send and the FX output work with every effect and every FX output setting, including a
+single jack: the effect then only uses that jack (the reverb used to write both sides).
+The tube distortion no longer adds a DC offset to its output when it is quiet.
 
 Saving FX sends per pattern is not possible: the Eurorack firmware has no pattern sequencer
 (it plays from the trigger inputs), so there are no patterns to store them in. Sends are saved
@@ -103,9 +109,11 @@ per kit and can be morphed between kits.
   Files directly in `/SAMPLES` are shared: every voice can use them.
 - Names must be 8.3 (for example `KICK01.WAV`); the file system has no long file names.
   Files and folders starting with `.` or `_` are skipped.
-- Up to 64 files in total. They are loaded at start-up (voice folders first, then the shared
-  files), sorted by name. The start-up screen shows how many were found. Restart the module after
-  changing the card.
+- Up to 64 files in total, sorted by name in each folder. Restart the module after changing the card.
+- The start-up screen shows the result, for example `36/36 flash`: samples in memory / sample
+  files found, and where they are kept. `RAM only` means the flash area could not be used (only
+  the 3 s RAM pool), `flash err` means erasing or writing the flash failed. Those two stay on the
+  screen a little longer.
 - PCM 8, 16, 24 or 32 bit, or 32 bit float, mono or stereo (stereo is mixed to mono), any sample
   rate.
 - Samples get about 9 seconds in total at 44.1 kHz (more at lower sample rates): about 5.9 s in
@@ -121,14 +129,19 @@ per kit and can be morphed between kits.
   If anything changed, flash is erased and the files are copied again. The screen shows
   `Flash copy xx%` while this runs; this takes a few seconds and only happens after a change.
   So flash wear only grows when you change the samples (flash lasts at least 10,000 erases).
-- Files are placed whole, in load order: first into flash, then into RAM if flash is full. A file
-  that fits in neither place whole is cut to the bigger space left; files after that are skipped.
+- Files are placed whole, first into flash, then into RAM when flash is full. The order is: the
+  shared files, then the voice folders in turn (the first file of voices 1 to 7, then the second
+  file of each, and so on), so no voice is left without sounds when space runs out. A file that
+  fits in neither place whole is cut to the bigger space left; files after that are not loaded.
   Put the long sounds (open hats, crashes, rides) in so they fit whole.
 - If the copy is interrupted (power off), the next start sees an incomplete copy and copies again.
 - FAT stores file times in 2-second steps; a file replaced with the same size within 2 seconds
   of the old one would not be noticed. Normal use never hits this.
-- If the chip's flash layout is not the expected single-bank 1 MB, flash storage is turned off and
-  only the RAM pool (about 3 s) is used.
+- The sample area is the last 512 KB of the chip's first megabyte. The firmware reads the chip's
+  flash size and bank mode and picks the right sectors: 1 MB single bank (sectors 6-7), 1 MB dual
+  bank (sectors 12-19), 2 MB single bank (6-7) or 2 MB dual bank (8-11). After erasing it checks
+  that the whole area is blank before writing. If none of this works, the screen says `RAM only`
+  or `flash err` and the RAM pool (about 3 s) is used.
 - If a firmware update also erases the sample area, the next start simply copies the samples
   again. A firmware image larger than 480 KB would not fit; this one is about 195 KB.
 
@@ -140,6 +153,9 @@ per kit and can be morphed between kits.
 - The choice is saved in the kit by its position in the list, not by name. If you add, remove or
   rename files later, a kit can pick up a different sample. Keep a fixed set of files per folder
   for kits you care about.
+- The list always holds every file on the card, even one that did not fit in memory, so the
+  numbers never shift and the waveform knob always reaches every sample. A sample that is not in
+  memory shows `!` after its name and stays silent.
 
 ### Playing
 
@@ -215,7 +231,11 @@ Press Load/Save, turn the encoder to a kit and press the encoder. The whole kit 
 once (the stock firmware sent it one parameter per audio block, so the change could take a
 moment to be heard), and `ok` appears next to the kit that is loaded. A short press of the
 encoder is no longer lost while the module is busy. If the morph is not at 0, the kit is
-blended with the morph kit as before.
+blended with the morph kit right away as well.
+
+Morphing blends voice 7, the FX sends, sample start/length and hat velocity pitch with the other
+parameters. The choke and the voice 7 output, like the other outputs, always come from the
+loaded kit.
 
 ## 6. Desktop renderer
 
@@ -237,10 +257,20 @@ stands in for the SD card and a file that stands in for the flash. `python3 run_
 the first copy, per-voice lists, packing, no erase on a second start, copy again after a change
 or an interrupted copy, an over-full card and an empty card.
 
-`tools/golem-render/uitest` runs the real menu, button handler, kit loading, FatFs (on a RAM disk)
-and sound engine together. It presses Load/Save, turns the encoder, clicks it and checks that the
-kit is playing right away and that the display shows `ok`:
-`make -C tools/golem-render/uitest && cd tools/golem-render/uitest && ./uitest`.
+`tools/golem-render/uitest` runs the real menu, button handler, kit loading, FatFs (on a RAM disk),
+sample loader and sound engine together (`make -C tools/golem-render/uitest`, then in that folder):
+
+- `./uitest load`: Load/Save, turn, click; the kit plays right away and the display shows `ok`.
+- `./uitest mix`: voice 7 on every output, voice 6 and 7 apart, choke on and off, the FX send with
+  every effect (no send = silent effect, dry/wet 0 = no return, voice output unchanged, voice on
+  the FX bus not doubled), every effect on a single jack, morph of the new parameters, save and
+  reload, power cycle (tmp kit), upgrade of stock and Golem 1 kits, hat velocity pitch.
+- `./uitest samples SAMPLES KITS`: per-voice sample lists, the waveform knob range of every voice
+  (and back to the samples after a built-in wave), and every sample voice of every kit sounds.
+  `UITEST_NOFLASH=1` and `UITEST_FLASHFAIL=1` run it as if the flash could not be used.
+
+`tools/golem-render/cpu` builds the engine for the Cortex-M7 with the firmware's flags and runs it
+in QEMU (`qemu-system-arm` from xPack) to count instructions per audio block: `make -C tools/golem-render/cpu run`.
 
 ## Parameter numbers (kit file format)
 
@@ -262,5 +292,5 @@ Parameters above 255 are sent inside the firmware as a third CC page (status `0x
 
 Everything above was built and tested in the desktop renderer, which runs the same engine code.
 These still need a check on the module: the new menu pages and their texts, loading samples from
-a real SD card (speed and memory), the first flash copy (time and the erase/program code), morphing between kits with the new parameters, and CPU load
-with all 7 voices and the FX running, above all with the reverb.
+a real SD card (speed and memory), the first flash copy on your chip (the start-up screen now
+says whether it worked), and the real CPU load with the reverb (estimated above).

@@ -115,7 +115,9 @@ def main():
         where = {k: x["where"] for k, x in s.items()}
         flash_frames = sum(x["length"] for x in s.values() if x["where"] == "flash")
         check(flash_frames <= (512 * 1024 - 4096) // 2, f"flash holds {flash_frames / FS:.2f} s, within 5.9 s")
-        check(where["CRASH"] == "ram", f"a whole file that does not fit in flash goes to RAM ({where})")
+        # load order: shared files first (CRASH, RIDE), then the voices in turn (KICK, SNARE, OHAT, KICK2)
+        check(where["CRASH"] == "flash" and where["RIDE"] == "flash" and where["KICK"] == "ram",
+              f"shared files first; a whole file that does not fit in flash goes to RAM ({where})")
         check(where["RIDE"] == "flash" and s["RIDE"]["length"] > 2.0 * FS * 0.9,
               f"a file that fits nowhere whole is cut to the bigger space left ({s['RIDE']['length'] / FS:.2f} s)")
         total = sum(x["length"] for x in s.values())

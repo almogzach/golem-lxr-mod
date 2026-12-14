@@ -2070,6 +2070,17 @@ void preset_morph_tick()
 	}
 }
 //----------------------------------------------------
+// GOLEM 2: apply the whole morph now instead of one parameter per audio block
+void preset_morphNow(uint8_t morph)
+{
+	preset_morph(morph, 1);
+	while(morph_state)
+	{
+		preset_morph_tick();
+		soundengine_process();
+	}
+}
+//----------------------------------------------------
 // This will determine an interpolated value between parameters
 // and morph parameters and send the data to the back
 // if the morph value is 0 it will just send the parameter values
