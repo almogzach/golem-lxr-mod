@@ -429,6 +429,7 @@ if(sd_card_ok)
 	preset_loadLastUsedPresetNrFromSD(&lastUsedPreset);
 	preset_loadDrumsetRam(lastUsedPreset,0, 1);
 	menu_selectedPresetNr[SAVE_TYPE_KIT] = lastUsedPreset;
+	menu_loadedPresetNr[CURRENT_KIT] = lastUsedPreset;	// GOLEM 2: the load page marks the loaded kit
 }
 else
 {

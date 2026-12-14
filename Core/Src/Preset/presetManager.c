@@ -209,6 +209,7 @@ FRESULT preset_LoadTmpKit()
 	}
 
 	menu_selectedPresetNr[SAVE_TYPE_KIT] = kitNr;
+	menu_loadedPresetNr[CURRENT_KIT] = kitNr;	// GOLEM 2: the load page marks the loaded kit
 
 
 	//read the file content
@@ -1175,7 +1176,7 @@ IN_ITCM_RAM void preset_sendDrumsetParametersImmediate()
 
 
 			}
-			else if (morph_index <= 255 )
+			else if (paramNumber <= 255 )	// GOLEM 2: was morph_index, which skipped every parameter 128-255 once a morph had run
 			{
 				msg.status = CC_2;
 				msg.data1 = paramNumber-128; //stupid offset only in CC not CC2

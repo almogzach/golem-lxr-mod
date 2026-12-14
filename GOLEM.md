@@ -209,6 +209,14 @@ python3 tools/kits/make_kits.py --out kits/proj20 --previews /tmp/previews
 To use one kit in another project, copy its `.snd` file into that project's folder and rename
 it to a free slot number (for example `12-HOUSE.snd`).
 
+### Loading a kit
+
+Press Load/Save, turn the encoder to a kit and press the encoder. The whole kit is applied at
+once (the stock firmware sent it one parameter per audio block, so the change could take a
+moment to be heard), and `ok` appears next to the kit that is loaded. A short press of the
+encoder is no longer lost while the module is busy. If the morph is not at 0, the kit is
+blended with the morph kit as before.
+
 ## 6. Desktop renderer
 
 `tools/golem-render` builds the real sound engine for a PC (Linux or macOS, `cc` and `make`) and
@@ -228,6 +236,11 @@ It was used to test the choke, FX sends, samples and the kits.
 stands in for the SD card and a file that stands in for the flash. `python3 run_test.py` checks
 the first copy, per-voice lists, packing, no erase on a second start, copy again after a change
 or an interrupted copy, an over-full card and an empty card.
+
+`tools/golem-render/uitest` runs the real menu, button handler, kit loading, FatFs (on a RAM disk)
+and sound engine together. It presses Load/Save, turns the encoder, clicks it and checks that the
+kit is playing right away and that the display shows `ok`:
+`make -C tools/golem-render/uitest && cd tools/golem-render/uitest && ./uitest`.
 
 ## Parameter numbers (kit file format)
 

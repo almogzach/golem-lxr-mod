@@ -1527,6 +1527,12 @@ static void menu_repaintLoadSavePage()
 				*/
 				editDisplayBuffer[1][14] = 0;
 				editDisplayBuffer[1][15] = 0;
+				// GOLEM 2: mark the kit that is loaded now, so a load can be seen on the display
+				if((menu_saveOptions.category == SAVE_TYPE_KIT && menu_selectedPresetNr[SAVE_TYPE_KIT] == menu_loadedPresetNr[CURRENT_KIT]) ||
+				   (menu_saveOptions.category == SAVE_TYPE_MORPH && menu_selectedPresetNr[SAVE_TYPE_MORPH] == menu_loadedPresetNr[CURRENT_MORPH]))
+				{
+					memcpy(&editDisplayBuffer[1][14],menuText_ok,2);
+				}
 			//}
 		}
 	}
@@ -2437,10 +2443,14 @@ void menu_handleLoadSaveMenu(int8_t inc, uint8_t btnClicked)
 #if USE_INTERRUPT_ONLY_DURING_SAVE_PROJ
 	HAL_TIM_Base_Start_IT(&htim2);	//calc sample interrupt - prio 1
 #endif
-					preset_loadDrumsetRam(menu_selectedPresetNr[menu_saveOptions.category],0, 0);
+					// GOLEM 2: apply the whole kit right away instead of one parameter per audio block,
+					// then blend in the morph target again if the morph is not at 0
+					preset_loadDrumsetRam(menu_selectedPresetNr[menu_saveOptions.category],0, 1);
+					if(activeParameters[PAR_MORPH]) preset_morph(activeParameters[PAR_MORPH], 1);
 					menu_TargetVoiceGapIndex = getModTargetGapIndex(activeParameters[PAR_TARGET_LFO1 + menu_activeVoice]);
 
 					menu_loadedPresetNr[CURRENT_KIT] = menu_selectedPresetNr[menu_saveOptions.category];
+					menu_repaintAll();	// GOLEM 2: show "ok" next to the loaded kit
 
 					preset_touchTimer(PRESET_KIT_TIMER);
 
