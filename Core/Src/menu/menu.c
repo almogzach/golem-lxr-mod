@@ -8,6 +8,8 @@
  */
 
 #include "menu/menu.h"
+#include "Soundengine/DSPAudio/UserSamples.h"	// GOLEM 2
+#include "Soundengine/GolemParams.h"	// GOLEM 2
 #include "lcd.h"
 #include <string.h>
 #include <stdlib.h>
@@ -257,6 +259,8 @@ const Name valueNames[NUM_NAMES] =
 
 		{SHORT_CV, CAT_GLOBAL, LONG_CV},/*TEXT_CV_SAVE*/
 		{SHORT_MORPH_TARGET, CAT_SOUND, LONG_MORPH_TARGET},/*TEXT_MORPH_TARGET*/
+		{SHORT_CHOKE, CAT_VOICE, LONG_CHOKE},/*TEXT_CHOKE*/ // GOLEM 2
+		{SHORT_FX_SEND, CAT_FX, LONG_FX_SEND},/*TEXT_FX_SEND*/ // GOLEM 2
 
 
 
@@ -573,6 +577,44 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_CV_SRC_16*/		DTYPE_MENU | (MENU_CV_SRC<<8),
 		/*PAR_CV_SRC_17*/		DTYPE_MENU | (MENU_CV_SRC<<8),
 		/*PAR_CV_SRC_18*/		DTYPE_MENU | (MENU_CV_SRC<<8),
+
+		// GOLEM 2: open hi-hat (voice 7)
+		/*PAR_HH7_VALID*/			DTYPE_0B127,	// kit marker, not shown in the menu
+		/*PAR_HH7_COARSE*/			DTYPE_PM63,
+		/*PAR_HH7_FINE*/			DTYPE_PM63,
+		/*PAR_HH7_WAVE1*/			DTYPE_MENU | (MENU_WAVEFORM<<8),
+		/*PAR_HH7_PWM*/				DTYPE_0B127,
+		/*PAR_HH7_ATTACK*/			DTYPE_0B127,
+		/*PAR_HH7_DECAY*/			DTYPE_0B127,
+		/*PAR_HH7_SLOPE*/			DTYPE_0B127,
+		/*PAR_HH7_VOLUME_MOD*/		DTYPE_ON_OFF,
+		/*PAR_HH7_MOD_OSC_F1*/		DTYPE_PM63,
+		/*PAR_HH7_MOD_OSC_F2*/		DTYPE_PM63,
+		/*PAR_HH7_MOD_OSC_GAIN1*/	DTYPE_0B127,
+		/*PAR_HH7_MOD_OSC_GAIN2*/	DTYPE_0B127,
+		/*PAR_HH7_WAVE2*/			DTYPE_MENU | (MENU_WAVEFORM<<8),
+		/*PAR_HH7_WAVE3*/			DTYPE_MENU | (MENU_WAVEFORM<<8),
+		/*PAR_HH7_TRANS_WAVE*/		DTYPE_MENU | (MENU_TRANS<<8),
+		/*PAR_HH7_TRANS_VOL*/		DTYPE_0B127,
+		/*PAR_HH7_TRANS_FREQ*/		DTYPE_0B127,
+		/*PAR_HH7_FILTER_FREQ*/		DTYPE_0B127,
+		/*PAR_HH7_RESO*/			DTYPE_0B127,
+		/*PAR_HH7_FILTER_TYPE*/		DTYPE_MENU | (MENU_FILTER<<8),
+		/*PAR_HH7_FILTER_DRIVE*/	DTYPE_0B127,
+		/*PAR_HH7_VOL*/				DTYPE_0B127,
+		/*PAR_HH7_PAN*/				DTYPE_PM63,
+		/*PAR_HH7_DECIMATION*/		DTYPE_0B127,
+		/*PAR_HH7_DISTORTION*/		DTYPE_0B127,
+		/*PAR_HH7_AUDIO_OUT*/		DTYPE_MENU | (MENU_AUDIO_OUT<<8),
+		/*PAR_HH7_CHOKE*/			DTYPE_ON_OFF,
+		// GOLEM 2: FX send per voice
+		/*PAR_FX_SEND1*/			DTYPE_0B127,
+		/*PAR_FX_SEND2*/			DTYPE_0B127,
+		/*PAR_FX_SEND3*/			DTYPE_0B127,
+		/*PAR_FX_SEND4*/			DTYPE_0B127,
+		/*PAR_FX_SEND5*/			DTYPE_0B127,
+		/*PAR_FX_SEND6*/			DTYPE_0B127,
+		/*PAR_FX_SEND7*/			DTYPE_0B127,
 
 
 	    /*PAR_ROLL*/ 			DTYPE_MENU | (MENU_ROLL_RATES<<8),
@@ -1728,12 +1770,18 @@ void menu_repaintGeneric()
 				const uint8_t menuId = (parameter_dtypes[parNr] >> 8);
 				// get the value name
 				getMenuItemNameForValue(menuId, curParmVal, &editDisplayBuffer[1][13]);
+				// GOLEM 2: show the file name of a user sample on the left of the bottom row
+				if((menuId == MENU_WAVEFORM) && (curParmVal >= waveformNames[0][0]))
+				{
+					const char* name = userSamples_getName((uint8_t)(curParmVal - waveformNames[0][0]));
+					if(name) memcpy(&editDisplayBuffer[1][0], name, strlen(name));
+				}
 			}
 				break; // switch(parameters[parNr].dtype&0x0F) case DTYPE_MENU
 
 			case DTYPE_PM63: //switch(parameters_dtypes[parNr] & 0x0F)
 				// -63 to +63
-				if( (parNr == PAR_COARSE1) || (parNr == PAR_COARSE2) || (parNr == PAR_COARSE3) || (parNr == PAR_COARSE4) || (parNr == PAR_COARSE5) || (parNr == PAR_COARSE6)  || (parNr == PAR_FM_FREQ1) || (parNr == PAR_FM_FREQ2) || (parNr == PAR_FM_FREQ3) || (parNr == PAR_MOD_OSC_F1_CYM)  || (parNr == PAR_MOD_OSC_F2_CYM) || (parNr == PAR_MOD_OSC_F1) || (parNr == PAR_MOD_OSC_F2) )
+				if( (parNr == PAR_COARSE1) || (parNr == PAR_COARSE2) || (parNr == PAR_COARSE3) || (parNr == PAR_COARSE4) || (parNr == PAR_COARSE5) || (parNr == PAR_COARSE6)  || (parNr == PAR_FM_FREQ1) || (parNr == PAR_FM_FREQ2) || (parNr == PAR_FM_FREQ3) || (parNr == PAR_MOD_OSC_F1_CYM)  || (parNr == PAR_MOD_OSC_F2_CYM) || (parNr == PAR_MOD_OSC_F1) || (parNr == PAR_MOD_OSC_F2) || (parNr == PAR_HH7_COARSE) || (parNr == PAR_HH7_MOD_OSC_F1) || (parNr == PAR_HH7_MOD_OSC_F2) )
 				{
 					numtostrps(&editDisplayBuffer[1][13],(int8_t)(curParmVal - 60));
 				}
@@ -1852,7 +1900,7 @@ void menu_repaintGeneric()
 					*/
 				case DTYPE_PM63: //switch(parameters[parNr].dtype&0x0F)
 					// -63 to 64
-					if( (parNr == PAR_COARSE1) || (parNr == PAR_COARSE2) || (parNr == PAR_COARSE3) || (parNr == PAR_COARSE4) || (parNr == PAR_COARSE5) || (parNr == PAR_COARSE6)  || (parNr == PAR_FM_FREQ1) || (parNr == PAR_FM_FREQ2) || (parNr == PAR_FM_FREQ3) || (parNr == PAR_MOD_OSC_F1_CYM)  || (parNr == PAR_MOD_OSC_F2_CYM) || (parNr == PAR_MOD_OSC_F1) || (parNr == PAR_MOD_OSC_F2) )
+					if( (parNr == PAR_COARSE1) || (parNr == PAR_COARSE2) || (parNr == PAR_COARSE3) || (parNr == PAR_COARSE4) || (parNr == PAR_COARSE5) || (parNr == PAR_COARSE6)  || (parNr == PAR_FM_FREQ1) || (parNr == PAR_FM_FREQ2) || (parNr == PAR_FM_FREQ3) || (parNr == PAR_MOD_OSC_F1_CYM)  || (parNr == PAR_MOD_OSC_F2_CYM) || (parNr == PAR_MOD_OSC_F1) || (parNr == PAR_MOD_OSC_F2) || (parNr == PAR_HH7_COARSE) || (parNr == PAR_HH7_MOD_OSC_F1) || (parNr == PAR_HH7_MOD_OSC_F2) )
 					{
 						numtostrps(valueAsText,(int8_t)(curParmVal - 60));
 					}
@@ -2835,9 +2883,9 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 			p=waveformNames[curParmVal + 1];
 		else
 		{
+			// GOLEM 2: user samples are shown as s01, s02, ... (sorted file names in /SAMPLES)
 			buf[0]='s';
-			buf[2]=' ';
-			numtostru(&buf[1],(uint8_t)(curParmVal - waveformNames[0][0]));
+			numtostrpu_2Bytes(&buf[1],(uint8_t)(curParmVal - waveformNames[0][0] + 1),'0');
 			return;
 		}
 		break;
@@ -4508,7 +4556,7 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 		//Do not morph audio routing or globals
 		if((paramNr < END_OF_SOUND_PARAMETERS))
 		{
-			if((paramNr >= PAR_AUDIO_OUT1) && (paramNr <= PAR_AUDIO_OUT6)) //morph_index++;
+			if(((paramNr >= PAR_AUDIO_OUT1) && (paramNr <= PAR_AUDIO_OUT6)) || golem_isMorphExcluded(paramNr)) // GOLEM 2: also voice 7 routing/choke
 			{
 				//always use source kit (morph = 0) for audio routing
 				morph = 0;

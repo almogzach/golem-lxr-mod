@@ -29,6 +29,8 @@
 
 #include "menu/menu.h"
 #include "Soundengine/FxBus.h"
+#include "Parameters.h"
+#include "Soundengine/GolemParams.h"	// GOLEM 2
 #include "IO/DIO.h"
 
 static uint16_t midiParser_activeNrpnNumber = 0;
@@ -1042,6 +1044,11 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 		{
 //			frontPanel_sendData(CC3,(uint8_t)(paramNr-255),dtypeValue);
 			paramNr = msg.data1 + 255;
+			// GOLEM 2: open hi-hat (voice 7) and FX send parameters live above 255
+			if(golem_isGolemParam(paramNr) && !isFloatModulator)
+			{
+				golem_setParam(paramNr, value.itg);
+			}
 			//TODO: dirty hack that we return here, but all CC3 parameters arn't parsed here anyways
 			return;
 		}

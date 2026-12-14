@@ -30,6 +30,7 @@
 #include "Soundengine/MIDI/MidiParser.h"
 //#include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/Soundengine.h"
+#include "Soundengine/GolemParams.h"	// GOLEM 2
 
 FRESULT preset_savePatternSD(uint8_t presetNr);
 //FRESULT preset_loadPatternSD(uint8_t presetNr);
@@ -526,6 +527,9 @@ void preset_init(uint8_t presetNr)
 			para[PAR_TARGET_LFO1+i] = 0;
 	}
 
+	// GOLEM 2: give the init kit its own open hat (copy of the shared hat)
+	golem_upgradeKit(para);
+
 	//copy parameters to edit buffer
 	memcpy(activeParameters, mainParameters[presetNr], sizeof(uint8_t) * END_OF_SOUND_PARAMETERS);
 	preset_sendDrumsetParameters();
@@ -566,7 +570,7 @@ static void preset_writeDrumsetData(uint8_t presetNr, uint8_t isMorph)
 #else
 
 			//Do not morph audio routing
-			if((i >= PAR_AUDIO_OUT1) && (i <= PAR_AUDIO_OUT6)) //morph_index++;
+			if(((i >= PAR_AUDIO_OUT1) && (i <= PAR_AUDIO_OUT6)) || golem_isMorphExcluded(i)) // GOLEM 2: also voice 7 routing/choke
 			{
 				//always use source kit (morph = 0) for audio routing
 				//morph = 0;
@@ -615,6 +619,8 @@ void preset_loadDrumsetRam(uint8_t presetNr, uint8_t isMorph, uint8_t sendImmedi
 		{
 			//load everything but CV routing
 			memcpy(activeParameters, mainParameters[presetNr], sizeof(uint8_t) * PAR_CV_DEST_1);
+			// GOLEM 2: voice 7 and FX send settings are stored after the CV routing but belong to the kit
+			memcpy(&activeParameters[GOLEM_FIRST_PARAM], &mainParameters[presetNr][GOLEM_FIRST_PARAM], sizeof(uint8_t) * (GOLEM_LAST_PARAM - GOLEM_FIRST_PARAM + 1));
 
 
 		}
@@ -666,7 +672,7 @@ void preset_saveDrumsetRam(uint8_t presetNr, uint8_t isMorph)
 
 #else
 			//Do not morph audio routing
-			if((i >= PAR_AUDIO_OUT1) && (i <= PAR_AUDIO_OUT6)) //morph_index++;
+			if(((i >= PAR_AUDIO_OUT1) && (i <= PAR_AUDIO_OUT6)) || golem_isMorphExcluded(i)) // GOLEM 2: also voice 7 routing/choke
 			{
 				//always use source kit (morph = 0) for audio routing
 				//morph = 0;
@@ -985,7 +991,9 @@ static FRESULT preset_readDrumsetData(uint8_t presetNr)
 				para[PAR_TARGET_LFO1+i] = 0;
 		}
 
-
+		// GOLEM 2: kits saved without voice 7 get a copy of the shared hat as open hat,
+		// so they sound as before and morphing between old and new kits works
+		golem_upgradeKit(para);
 	}
 
 	return res;
@@ -1184,6 +1192,9 @@ IN_ITCM_RAM void preset_sendDrumsetParametersImmediate()
 			}
 			soundengine_process();
 		}
+
+		// GOLEM 2: voice 7 and FX send parameters are above 255, apply them directly
+		golem_applyKitParams(activeParameters);
 }
 //----------------------------------------------------
 // send loaded parameters to back
@@ -1218,6 +1229,9 @@ void preset_sendDrumsetParameters()
 		value = pgm_read_word(&modTargets[activeParameters[PAR_CV_DEST_1+i]].param);
 		modNode_setDestination(&cvModulators[i], value);
 	}
+
+	// GOLEM 2: apply voice 7 and FX send right away (the morph below sends them again, morphed)
+	golem_applyKitParams(activeParameters);
 
 	// todo will this morph (and fuck up) our modulation targets?
 	// send parameters (possibly combined with morph parameters) to back
@@ -2031,6 +2045,14 @@ void preset_morph_tick()
 		//	msg.data1 &= 0x7f;
 			midiParser_ccHandler(msg,1, 0, 0.f);
 
+		}
+		else if(golem_isGolemParam(morph_index))
+		{
+			// GOLEM 2: voice 7 and FX send parameters live above 255 (CC3)
+			msg.status = MIDI_CC3;
+			msg.data1 = (uint8_t)(morph_index - 255);
+			msg.data2 = golem_isMorphExcluded(morph_index) ? activeParameters[morph_index] : val;
+			midiParser_ccHandler(msg,1, 0, 0.f);
 		}
 		else
 		{

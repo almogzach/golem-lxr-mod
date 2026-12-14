@@ -8,6 +8,7 @@
  */
 
 #include "main.h"
+#include "Soundengine/DSPAudio/UserSamples.h"	// GOLEM 2
 #include "fatfs.h"
 
 #include "lcd.h"
@@ -238,11 +239,12 @@ int main(void)
 
 	//print boot up message
 lcd_clear();
-lcd_string("Sonic Potions");
+// GOLEM 2: modified firmware, the start-up screen marks it as modified (required by NOTICE.md)
+lcd_string("GOLEM v");
+lcd_string(FIRMWARE_VERSION);
 //goto 2nd line
 lcd_setcursor(0,2);
-lcd_string("LXR2 Drums V");
-lcd_string(FIRMWARE_VERSION);
+lcd_string("LXR firmware mod");
 
 lcd_showSplash();
 
@@ -324,6 +326,21 @@ adc_checkPots();
 adc_checkPots();
 
 //-----------------------
+
+// GOLEM 2: load user samples from /SAMPLES before the kits that use them
+if(sd_card_ok)
+{
+	lcd_clear();
+	lcd_home();
+	lcd_string("Loading samples");
+	const uint8_t numSamples = userSamples_loadFromSd();
+	menu_setNumSamples(numSamples);
+	lcd_setcursor(0,2);
+	char text[17];
+	sprintf(text, "%d found", numSamples);
+	lcd_string(text);
+	if(numSamples) HAL_Delay(500);
+}
 
 sprintf(currentFolder, "/proj00");
 if(sd_card_ok)

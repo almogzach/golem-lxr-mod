@@ -199,3 +199,36 @@ IN_ITCM_RAM void FxBus_setParameter(uint8_t idx, float value)
 }
 
 
+
+//-----------------------------------------------------------------------
+// GOLEM 2: FX send. The send signal was added to the FX input; every effect mixes its
+// input as dry signal into its output with (1-dryWet). Subtract that part again, so the
+// voices that use a send only reach the output through the effect.
+void FxBus_removeSendDry(const int16_t *sendBuffer, int16_t* outL,int16_t* outR,int16_t* outL2, int16_t* outR2, uint32_t size)
+{
+	const float k = 1.f - fxBus.dryWet;
+	if(k <= 0.f) return;
+
+	int16_t* out;
+	const uint8_t channels = fxBus.audioRouting < MIXER_ROUTING_DAC1_L ? 2 : 1;
+	switch(fxBus.audioRouting)
+	{
+	default:
+	case MIXER_ROUTING_DAC1_STEREO:
+	case MIXER_ROUTING_DAC1_L:		out = outL2;	break;
+	case MIXER_ROUTING_DAC2_STEREO:
+	case MIXER_ROUTING_DAC2_L:		out = outL;		break;
+	case MIXER_ROUTING_DAC1_R:		out = outR2;	break;
+	case MIXER_ROUTING_DAC2_R:		out = outR;		break;
+	}
+
+	for(uint32_t i=0;i<size;i++)
+	{
+		// interleaved stereo: [2i] = left, [2i+1] = right. Mono effects only use the left input.
+		out[2*i] = (int16_t)__SSAT((int32_t)out[2*i] - (int32_t)(sendBuffer[2*i]*k), 16);
+		if(channels == 2)
+		{
+			out[2*i+1] = (int16_t)__SSAT((int32_t)out[2*i+1] - (int32_t)(sendBuffer[2*i+1]*k), 16);
+		}
+	}
+}

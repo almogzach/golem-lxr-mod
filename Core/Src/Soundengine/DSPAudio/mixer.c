@@ -35,6 +35,15 @@
 
 //-----------------------------------------------------------------------
 INDTCMZ uint8_t mixer_audioRouting[6];
+// GOLEM 2: open hi-hat (voice 7) routing and sample rate reduction
+uint8_t mixer_audioRouting7 = 0;
+float mixer_decimation_rate7 = 1;
+static float mixer_decimation_cnt7 = 0;
+static int16_t mixer_voice_sample7 = 0;
+// GOLEM 2: FX send amount per voice (0 = off)
+float mixer_fxSend[7] = {0,0,0,0,0,0,0};
+// GOLEM 2: set when a voice fed the send buffer in the current block
+static uint8_t mixer_sendUsed = 0;
 //-----------------------------------------------------------------------
 #if USE_DECIMATOR
 INDTCMZ float mixer_decimation_rate[7];		/**<sets the sample rate decimation. 0..1 = full rate*/
@@ -546,6 +555,70 @@ IN_ITCM_RAM static inline void mixer_addDataToOutput(uint8_t dest, const float p
 }
 //#pragma GCC pop_options
 //-----------------------------------------------------------------------
+//-----------------------------------------------------------------------
+// GOLEM 2: FX send. Adds a voice to the send buffer (stereo, post fader and pan).
+// Kept out of the 16 KB ITCM on purpose.
+static void __attribute__((noinline)) mixer_addSend(const uint8_t voice, const uint8_t routing, const float panL, const float panR, const int16_t* data, int16_t* sendBuffer)
+{
+	const float amount = mixer_fxSend[voice];
+	// no send when it is off, when the voice already goes to the FX bus, or without an effect
+	if((amount <= 0.f) || (routing == MIXER_ROUTING_FX_BUS) || (fxBus.fxType == FX_OFF)) return;
+
+	const float l = panL*amount;
+	const float r = panR*amount;
+	for(uint8_t i=0;i<OUTPUT_DMA_SIZE;i++)
+	{
+		int32_t y = *((int32_t*)sendBuffer);
+		int32_t x = __PKHBT( (int16_t)(data[i] * l), (int16_t)(data[i] * r), 16);
+		*((int32_t*)sendBuffer) = __QADD16(x, y);
+		sendBuffer += 2;
+	}
+	mixer_sendUsed = 1;
+}
+//-----------------------------------------------------------------------
+// GOLEM 2: voice 7 - separate open hi-hat. Not in ITCM so the ITCM barely grows.
+static void __attribute__((noinline)) mixer_calcVoice7Block(int16_t* sampleData, int16_t* outL,int16_t* outR,int16_t* outL2, int16_t* outR2, int16_t *fxBuffer, int16_t* sendBuffer)
+{
+	HiHat2_calcSyncBlock(sampleData,OUTPUT_DMA_SIZE);
+
+	//decimate voice 7 (own rate, also scaled by the global sample rate setting like the other voices)
+	const float phaseInc = mixer_decimation_rate7*mixer_decimation_rate[6];
+	for(uint8_t i=0;i<OUTPUT_DMA_SIZE;i++)
+	{
+		mixer_decimation_cnt7 += phaseInc;
+		if(mixer_decimation_cnt7 >= 1.f)
+		{
+			mixer_decimation_cnt7 -= 1.f;
+			mixer_voice_sample7 = sampleData[i];
+		}
+		sampleData[i] = mixer_voice_sample7;
+	}
+
+	mixer_addDataToOutput(mixer_audioRouting7, hatVoice2.triggeredPanL, hatVoice2.triggeredPanR, sampleData, outL, outR, outL2, outR2, fxBuffer);
+	mixer_addSend(6, mixer_audioRouting7, hatVoice2.triggeredPanL, hatVoice2.triggeredPanR, sampleData, sendBuffer);
+}
+//-----------------------------------------------------------------------
+// GOLEM 2: feed the send buffer to the FX bus, run the effect and remove the dry send part
+static void __attribute__((noinline)) mixer_processFx(int16_t *fxBuffer, int16_t* sendBuffer, int16_t* outL,int16_t* outR,int16_t* outL2, int16_t* outR2)
+{
+	if(mixer_sendUsed)
+	{
+		int32_t* f = (int32_t*)fxBuffer;
+		int32_t* sb = (int32_t*)sendBuffer;
+		for(uint8_t i=0;i<OUTPUT_DMA_SIZE;i++)
+		{
+			f[i] = __QADD16(f[i], sb[i]);
+		}
+	}
+
+	FxBus_process(fxBuffer, outL, outR, outL2, outR2, OUTPUT_DMA_SIZE);
+
+	if(mixer_sendUsed)
+	{
+		FxBus_removeSendDry(sendBuffer, outL, outR, outL2, outR2, OUTPUT_DMA_SIZE);
+	}
+	mixer_sendUsed = 0;
+}
 IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 {
 	voiceControl_processQueue();
@@ -578,6 +651,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	SVF_recalcFreq(&snareVoice.filter);
 	SVF_recalcFreq(&cymbalVoice.filter);
 	SVF_recalcFreq(&hatVoice.filter);
+	SVF_recalcFreq(&hatVoice2.filter);	// GOLEM 2: voice 7
 
 	//process CV
 	CV_process();
@@ -598,6 +672,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	//befor output distribution
 	int16_t sampleData[OUTPUT_DMA_SIZE];
 	int16_t fxBusData[OUTPUT_DMA_SIZE*2];
+	int16_t sendData[OUTPUT_DMA_SIZE*2];	// GOLEM 2: FX send buffer
 
 	const uint8_t pos = 0;
 
@@ -606,6 +681,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 	bufferTool_clearBuffer(output2,OUTPUT_DMA_SIZE*2);
 
 	bufferTool_clearBuffer(fxBusData,OUTPUT_DMA_SIZE*2);
+	bufferTool_clearBuffer(sendData,OUTPUT_DMA_SIZE*2);	// GOLEM 2
 
 	//calc voice 1
 	calcDrumVoiceSyncBlock(0, sampleData,OUTPUT_DMA_SIZE);
@@ -624,6 +700,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 
 #if USE_TRIGGERED_PAN
 	mixer_addDataToOutput(mixer_audioRouting[0],voiceArray[0].triggeredPanL  ,voiceArray[0].triggeredPanR , sampleData,&output[pos],&output[pos+1],&output2[pos],&output2[pos+1], fxBusData);
+	mixer_addSend(0, mixer_audioRouting[0], voiceArray[0].triggeredPanL, voiceArray[0].triggeredPanR, sampleData, sendData);	// GOLEM 2
 #else
 	mixer_addDataToOutput(mixer_audioRouting[0],sqrtf((127-voiceArray[0].pan)/127.f) ,sqrtf(voiceArray[0].pan/127.f), sampleData,&output[pos],&output[pos+1],&output2[pos],&output2[pos+1], fxBusData);
 #endif
@@ -647,6 +724,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 #else
 #if USE_TRIGGERED_PAN
 	mixer_addDataToOutput(mixer_audioRouting[1],voiceArray[1].triggeredPanL  ,voiceArray[1].triggeredPanR , 			sampleData,&output[pos],&output[pos+1],&output2[pos],&output2[pos+1], fxBusData);
+	mixer_addSend(1, mixer_audioRouting[1], voiceArray[1].triggeredPanL, voiceArray[1].triggeredPanR, sampleData, sendData);	// GOLEM 2
 #else
 	mixer_addDataToOutput(mixer_audioRouting[1],sqrtf((127-voiceArray[1].pan)/127.f) ,sqrtf(voiceArray[1].pan/127.f), 	sampleData,&output[pos],&output[pos+1],&output2[pos],&output2[pos+1], fxBusData);
 #endif
@@ -666,6 +744,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 #else
 #if USE_TRIGGERED_PAN
 	mixer_addDataToOutput(mixer_audioRouting[2],voiceArray[2].triggeredPanL  ,voiceArray[2].triggeredPanR , 			sampleData,&output[pos],&output[pos+1],&output2[pos],&output2[pos+1], fxBusData);
+	mixer_addSend(2, mixer_audioRouting[2], voiceArray[2].triggeredPanL, voiceArray[2].triggeredPanR, sampleData, sendData);	// GOLEM 2
 #else
 	mixer_addDataToOutput(mixer_audioRouting[2],sqrtf((127-voiceArray[2].pan)/127.f) ,sqrtf(voiceArray[2].pan/127.f), 	sampleData,&output[pos],&output[pos+1],&output2[pos],&output2[pos+1], fxBusData);
 #endif
@@ -682,6 +761,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 
 #if USE_TRIGGERED_PAN
 	mixer_addDataToOutput(mixer_audioRouting[3],snareVoice.triggeredPanL  ,snareVoice.triggeredPanR , 			sampleData,&output[pos],&output[pos+1],&output2[pos],&output2[pos+1], fxBusData);
+	mixer_addSend(3, mixer_audioRouting[3], snareVoice.triggeredPanL, snareVoice.triggeredPanR, sampleData, sendData);	// GOLEM 2
 #else
 	mixer_addDataToOutput(mixer_audioRouting[3],sqrtf((127-snareVoice.pan)/127.f), sqrtf(snareVoice.pan/127.f), sampleData,&output[pos],&output[pos+1],&output2[pos],&output2[pos+1], fxBusData);
 #endif
@@ -696,6 +776,7 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 #else
 #if USE_TRIGGERED_PAN
 	mixer_addDataToOutput(mixer_audioRouting[4],cymbalVoice.triggeredPanL  ,cymbalVoice.triggeredPanR , 			sampleData,&output[pos],&output[pos+1],&output2[pos],&output2[pos+1], fxBusData);
+	mixer_addSend(4, mixer_audioRouting[4], cymbalVoice.triggeredPanL, cymbalVoice.triggeredPanR, sampleData, sendData);	// GOLEM 2
 #else
 	mixer_addDataToOutput(mixer_audioRouting[4],sqrtf((127-cymbalVoice.pan)/127.f),	sqrtf(cymbalVoice.pan/127.f), sampleData,&output[pos],&output[pos+1],&output2[pos],&output2[pos+1], fxBusData);
 #endif
@@ -712,13 +793,18 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 #else
 #if USE_TRIGGERED_PAN
 	mixer_addDataToOutput(mixer_audioRouting[5],hatVoice.triggeredPanL  ,hatVoice.triggeredPanR , 			sampleData,&output[pos],&output[pos+1],&output2[pos],&output2[pos+1], fxBusData);
+	mixer_addSend(5, mixer_audioRouting[5], hatVoice.triggeredPanL, hatVoice.triggeredPanR, sampleData, sendData);	// GOLEM 2
 #else
 	mixer_addDataToOutput(mixer_audioRouting[5],sqrtf((127-hatVoice.pan)/127.f),sqrtf(hatVoice.pan/127.f), sampleData,&output[pos],&output[pos+1],&output2[pos],&output2[pos+1], fxBusData);
 #endif
 #endif
 
 #endif
-	FxBus_process(fxBusData,  &output[pos],&output[pos+1],&output2[pos],&output2[pos+1], OUTPUT_DMA_SIZE);
+	// GOLEM 2: voice 7 - separate open hi-hat
+	mixer_calcVoice7Block(sampleData,&output[pos],&output[pos+1],&output2[pos],&output2[pos+1], fxBusData, sendData);
+
+	// GOLEM 2: FX bus with sends
+	mixer_processFx(fxBusData, sendData, &output[pos],&output[pos+1],&output2[pos],&output2[pos+1]);
 /*
 	if(activeParameters[UNUSED_PAR_GLO_SAT])
 	{

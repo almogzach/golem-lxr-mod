@@ -15,6 +15,7 @@
 #include "Soundengine/DSPAudio/Oscillator.h"
 #include "Soundengine/DSPAudio/random.h"
 #include "Soundengine/DSPAudio/Samples.h"
+#include "Soundengine/DSPAudio/UserSamples.h"	// GOLEM 2: user samples
 #include "Soundengine/MIDI/MidiParser.h"
 #include "Soundengine/MIDI/MidiNoteNumbers.h"
 #include "main.h"
@@ -279,7 +280,8 @@ IN_ITCM_RAM void calcNextOscSampleFmBlock(OscInfo* osc, int16_t* modBuffer, int1
 			break;
 
 		default:
-			calcUserSampleOscFmBlock(osc,modBuffer,buf,size,gain);
+			// GOLEM 2: user sample (FM is not applied to samples)
+			userSamples_calcBlock(osc,buf,size,gain);
 			break;
 
 		}
@@ -403,9 +405,8 @@ IN_ITCM_RAM void calcNextOscSampleBlock(OscInfo* osc, int16_t* buf, const uint8_
 			break;
 
 		default://sample playback
-		//	if( osc->waveform - OSC_SAMPLE_START > sampleMemory_getNumSamples() ) return; // return if out of range
-
-		//	calcUserSampleOscBlock(osc,buf,size, gain);
+			// GOLEM 2: user sample
+			userSamples_calcBlock(osc,buf,size,gain);
 			break;
 		}
 }
@@ -782,8 +783,23 @@ void osc_calcSampleFreq(OscInfo* osc)
 //-----------------------------------------------------------
 void osc_calcUserSampleFreq(OscInfo* osc)
 {
-	const float currentFreq = osc->freq*osc->cvFreq*osc->pitchMod*osc->modNodeValue;
-	osc->phaseInc = freq2PhaseIncr32767(currentFreq);
+	// GOLEM 2: user samples follow the same pitch rules as the other waveforms
+	float currentFreq;
+	if(osc->cvFreq == -1.0)
+	{
+		//no CV!
+		currentFreq = osc->freq*osc->pitchMod*osc->modNodeValue;
+	}
+	else
+	{
+		//CV present... use CV as base Freq and osc->freq as detune
+		const float cent = midiParser_calcDetune(osc->midiFreq&0xff);
+		float detune = (osc->midiFreq>>8) - 60;
+		detune /= 12;
+		detune = powf(2.f,detune);
+		currentFreq = detune * osc->cvFreq*cent*osc->pitchMod*osc->modNodeValue;
+	}
+	userSamples_setFreq(osc, currentFreq);
 }
 //-----------------------------------------------------------
  void osc_setFreq(OscInfo* osc)

@@ -176,6 +176,12 @@ void Drum_trigger(const uint8_t voiceNr, const uint8_t vol, const uint8_t note)
 
 	}
 
+	// GOLEM 2: a user sample always restarts from its beginning
+	if(voiceArray[voiceNr].osc.waveform >= NUM_OSC_WAVEFORMS)
+		voiceArray[voiceNr].osc.phase = 0;
+	if(voiceArray[voiceNr].modOsc.waveform >= NUM_OSC_WAVEFORMS)
+		voiceArray[voiceNr].modOsc.phase = 0;
+
 	osc_setBaseNote(&voiceArray[voiceNr].osc,note);
 	osc_setBaseNote(&voiceArray[voiceNr].modOsc,note);
 

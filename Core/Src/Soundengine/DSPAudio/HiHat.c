@@ -22,6 +22,12 @@
 #include "Soundengine/FxBus.h"
 
 INDTCMZ HiHatVoice hatVoice;
+// GOLEM 2: the open hi-hat (voice 7) is a separate voice with its own sound
+INDTCMZ HiHatVoice hatVoice2;
+uint8_t hatVoice2_choke = 1;
+
+/** decay step per block used when the closed hat chokes the open hat (~4 ms fade) */
+#define HIHAT_CHOKE_DECAY (1.0/12.0)
 
 //---------------------------------------------------
 void HiHat_setPan(const uint8_t pan)
@@ -31,245 +37,244 @@ void HiHat_setPan(const uint8_t pan)
 	hatVoice.pan = pan;
 }
 //---------------------------------------------------
+void HiHat2_setPan(const uint8_t pan)
+{
+	hatVoice2.pan = pan;
+}
+//---------------------------------------------------
+static void hh_init(HiHatVoice* h)
+{
+	SnapEg_init(&h->snapEg);
+	h->pan = 0;
+	h->vol = 0.8f;
+	h->cvFreq = 0.5f;
 
+	h->decayClosed = 0.002f;
+	h->decayOpen = 0.002f;
+
+	transient_init(&h->transGen);
+
+	h->fmModAmount1 = 0.5f;
+	h->fmModAmount2 = 0.5f;
+
+	setDistortionShape(&h->distortion, 0.f);
+
+	h->modOsc.freq = 440;
+	h->modOsc.waveform = SINE;
+	h->modOsc.fmMod = 0;
+	h->modOsc.midiFreq = 70<<8 | 64 ;
+	h->modOsc.pitchMod = 1.0f;
+	h->modOsc.modNodeValue = 1;
+	h->modOsc.cvFreq = -1.f;
+
+	h->modOsc2.freq = 440;
+	h->modOsc2.waveform = NOISE;//SINE;
+	h->modOsc2.fmMod = 0;
+	h->modOsc2.midiFreq = 70<<8 | 64;
+	h->modOsc2.pitchMod = 1.0f;
+	h->modOsc2.modNodeValue = 1;
+	h->modOsc2.cvFreq = -1.f;
+
+	h->osc.freq = 440;
+	h->osc.waveform = 1;
+	h->osc.fmMod = 1;
+	h->osc.midiFreq = 70<<8 | 64;
+	h->osc.pitchMod = 1.0f;
+	h->osc.modNodeValue = 1;
+	h->osc.cvFreq = -1.f;
+
+	h->volumeMod = 1;
+
+	slopeEg2_init(&h->oscVolEg);
+
+	SVF_init(&h->filter);
+
+	lfo_init(&h->lfo);
+}
+//---------------------------------------------------
 void HiHat_init()
 {
-//	initOnePole(&hatVoice.FaderVolumeFilter);
-//	setOnePoleCoef(&hatVoice.FaderVolumeFilter,0.1);
-
-	SnapEg_init(&hatVoice.snapEg);
-	HiHat_setPan(0);
-	hatVoice.vol = 0.8f;
-	hatVoice.cvFreq = 0.5f;
-
-	hatVoice.decayClosed = 0.002f;
-	hatVoice.decayOpen = 0.002f;
-
-	//hatVoice.panModifier = 1.f;
-
-	transient_init(&hatVoice.transGen);
-
-	hatVoice.fmModAmount1 = 0.5f;
-	hatVoice.fmModAmount2 = 0.5f;
-
-	setDistortionShape(&hatVoice.distortion, 0.f);
-
-	hatVoice.modOsc.freq = 440;
-	hatVoice.modOsc.waveform = SINE;
-	hatVoice.modOsc.fmMod = 0;
-	hatVoice.modOsc.midiFreq = 70<<8 | 64 ;
-	hatVoice.modOsc.pitchMod = 1.0f;
-	hatVoice.modOsc.modNodeValue = 1;
-	hatVoice.modOsc.cvFreq = -1.f;
-
-	hatVoice.modOsc2.freq = 440;
-	hatVoice.modOsc2.waveform = NOISE;//SINE;
-	hatVoice.modOsc2.fmMod = 0;
-	hatVoice.modOsc2.midiFreq = 70<<8 | 64;
-	hatVoice.modOsc2.pitchMod = 1.0f;
-	hatVoice.modOsc2.modNodeValue = 1;
-	hatVoice.modOsc2.cvFreq = -1.f;
-
-	hatVoice.osc.freq = 440;
-	hatVoice.osc.waveform = 1;
-	hatVoice.osc.fmMod = 1;
-	hatVoice.osc.midiFreq = 70<<8 | 64;
-	hatVoice.osc.pitchMod = 1.0f;
-	hatVoice.osc.modNodeValue = 1;
-	hatVoice.osc.cvFreq = -1.f;
-
-	hatVoice.volumeMod = 1;
-
-	slopeEg2_init(&hatVoice.oscVolEg);
-
-	SVF_init(&hatVoice.filter);
-
-	lfo_init(&hatVoice.lfo);
+	hh_init(&hatVoice);
+	hh_init(&hatVoice2);
+	hatVoice2.isOpen = 1;
+	hatVoice2_choke = 1;
 }
 
 //---------------------------------------------------
+static void hh_updatePan(HiHatVoice* h)
+{
+	h->triggeredPanL = sqrtf((127-h->pan)/127.f);
+	h->triggeredPanR = sqrtf(h->pan/127.f);
+}
 void HiHat_updatePan()
 {
-	hatVoice.triggeredPanL = sqrtf((127-hatVoice.pan)/127.f);
-	hatVoice.triggeredPanR = sqrtf(hatVoice.pan/127.f);
+	hh_updatePan(&hatVoice);
 }
 //---------------------------------------------------
 void HiHat_setCv1VOct(float oct)
 {
-	hatVoice.osc.cvFreq		= oct;		// the main fm oscillator
-	hatVoice.modOsc.cvFreq	= oct;		// the mod osc
-	hatVoice.modOsc2.cvFreq	= oct;		// the mod osc
-	hatVoice.transGen.cvFreq = oct;
+	// GOLEM 2: the CV pitch input of voice 6 tunes both hats, which are played as a pair
+	HiHatVoice* hats[2] = {&hatVoice, &hatVoice2};
+	for(uint8_t i=0;i<2;i++)
+	{
+		hats[i]->osc.cvFreq		= oct;		// the main fm oscillator
+		hats[i]->modOsc.cvFreq	= oct;		// the mod osc
+		hats[i]->modOsc2.cvFreq	= oct;		// the mod osc
+		hats[i]->transGen.cvFreq = oct;
+	}
+}
+//---------------------------------------------------
+static void hh_trigger(HiHatVoice* h, uint8_t vel, uint8_t isOpen, const uint8_t note)
+{
+	h->velocity = vel/127.f;
+
+	float offset = 1;
+	if(h->transGen.waveform==1) //offset mode
+	{
+		offset -= h->transGen.volume;
+	}
+	if(h->osc.waveform == SINE)
+		h->osc.phase = (0x3ff<<20)*offset;//voiceArray[voiceNr].osc.startPhase ;
+	else if(h->osc.waveform > SINE && h->osc.waveform <= REC)
+		h->osc.phase = (0xff<<22)*offset;
+	else
+		h->osc.phase = 0;
+
+	h->modOsc.phase = 0;
+	h->modOsc2.phase = 0;
+
+	osc_setBaseNote(&h->osc,note);
+	osc_setBaseNote(&h->modOsc,note);
+	osc_setBaseNote(&h->modOsc2,note);
+
+	h->isOpen = isOpen;
+	h->oscVolEg.decay = isOpen?h->decayOpen:h->decayClosed;
+
+	slopeEg2_trigger(&h->oscVolEg);
+	h->velo = vel/127.f;
+	transient_trigger(&h->transGen);
+
+	SnapEg_trigger(&h->snapEg);
+
+	hh_updatePan(h);
+}
+//---------------------------------------------------
+// GOLEM 2: quick fade-out of the open hat when the closed hat chokes it
+static void hh_choke(HiHatVoice* h)
+{
+	if(h->oscVolEg.state == EG_STOPPED) return;
+	h->oscVolEg.state = EG_D;
+	if(h->oscVolEg.decay < HIHAT_CHOKE_DECAY)
+	{
+		h->oscVolEg.decay = HIHAT_CHOKE_DECAY;
+	}
 }
 //---------------------------------------------------
 void HiHat_trigger( uint8_t vel, uint8_t isOpen, const uint8_t note)
 {
 	lfo_retrigger(5);
 
-	//update velocity modulation
-#if OLD_LFO_ROUTING
-	modNode_updateValue(&velocityModulators[5],vel/127.f);
-#else
-	hatVoice.velocity = vel/127.f;
-#endif
-	float offset = 1;
-	if(hatVoice.transGen.waveform==1) //offset mode
+	if(isOpen)
 	{
-		offset -= hatVoice.transGen.volume;
+		// voice 7: open hat
+		hh_trigger(&hatVoice2, vel, 1, note);
 	}
-	if(hatVoice.osc.waveform == SINE)
-		hatVoice.osc.phase = (0x3ff<<20)*offset;//voiceArray[voiceNr].osc.startPhase ;
-	else if(hatVoice.osc.waveform > SINE && hatVoice.osc.waveform <= REC)
-		hatVoice.osc.phase = (0xff<<22)*offset;
 	else
-		hatVoice.osc.phase = 0;
-
-	hatVoice.modOsc.phase = 0;
-	hatVoice.modOsc2.phase = 0;
-
-	osc_setBaseNote(&hatVoice.osc,note);
-	osc_setBaseNote(&hatVoice.modOsc,note);
-	osc_setBaseNote(&hatVoice.modOsc2,note);
-
-	hatVoice.isOpen = isOpen;
-	hatVoice.oscVolEg.decay = isOpen?hatVoice.decayOpen:hatVoice.decayClosed;
-
-	slopeEg2_trigger(&hatVoice.oscVolEg);
-	hatVoice.velo = vel/127.f;
-	transient_trigger(&hatVoice.transGen);
-
-	SnapEg_trigger(&hatVoice.snapEg);
-
-	HiHat_updatePan();
+	{
+		// voice 6: closed hat, optionally choking the open hat
+		if(hatVoice2_choke)
+		{
+			hh_choke(&hatVoice2);
+		}
+		hh_trigger(&hatVoice, vel, 0, note);
+	}
 }
 //---------------------------------------------------
-IN_ITCM_RAM void HiHat_calcAsync( )
+IN_ITCM_RAM static void hh_calcAsync(HiHatVoice* h)
 {
 	//calc the osc  vol eg
-	hatVoice.egValueOscVol = slopeEg2_calc(&hatVoice.oscVolEg);
-
-	//turn off trigger signal if trigger gate mode is on and volume == 0
-	/*
-	if(trigger_isGateModeOn())
-	{
-		if(!hatVoice.egValueOscVol)
-		{
-			if(hatVoice.isOpen)
-			{
-				//trigger_triggerVoice(TRIGGER_7, TRIGGER_OFF);
-				voiceControl_noteOff(TRIGGER_7);
-			} else {
-				//trigger_triggerVoice(TRIGGER_6, TRIGGER_OFF);
-				voiceControl_noteOff(TRIGGER_6);
-			}
-		}
-	}
-	*/
+	h->egValueOscVol = slopeEg2_calc(&h->oscVolEg);
 
 	//calc snap EG if transient sample 0 is activated
-	if(hatVoice.transGen.waveform == 0)
+	if(h->transGen.waveform == 0)
 	{
-		const float snapVal = SnapEg_calc(&hatVoice.snapEg, hatVoice.transGen.pitch);
-		hatVoice.osc.pitchMod = 1 + snapVal*hatVoice.transGen.volume;
+		const float snapVal = SnapEg_calc(&h->snapEg, h->transGen.pitch);
+		h->osc.pitchMod = 1 + snapVal*h->transGen.volume;
 	}
 
-	osc_setFreq(&hatVoice.osc);
-	osc_setFreq(&hatVoice.modOsc);
-	osc_setFreq(&hatVoice.modOsc2);
-
-
+	osc_setFreq(&h->osc);
+	osc_setFreq(&h->modOsc);
+	osc_setFreq(&h->modOsc2);
+}
+IN_ITCM_RAM void HiHat_calcAsync( )
+{
+	hh_calcAsync(&hatVoice);
+	hh_calcAsync(&hatVoice2);
 }
 //---------------------------------------------------
-void HiHat_calcSyncBlock(int16_t* buf, const uint8_t size)
+static void hh_calcSyncBlock(HiHatVoice* h, int16_t* buf, const uint8_t size)
 {
 	//2 buffers for the mod oscs
 	int16_t mod1[size],mod2[size];
 	//calc next mod osc samples, scaled with mod amount
-	calcNextOscSampleBlock(&hatVoice.modOsc,mod1,size, hatVoice.fmModAmount1, hatVoice.pwm);
-	calcNextOscSampleBlock(&hatVoice.modOsc2,mod2,size,  hatVoice.fmModAmount2, hatVoice.pwm);
+	calcNextOscSampleBlock(&h->modOsc,mod1,size, h->fmModAmount1, h->pwm);
+	calcNextOscSampleBlock(&h->modOsc2,mod2,size,  h->fmModAmount2, h->pwm);
 
 	//combine both mod oscs to 1 modulation signal
 	bufferTool_addBuffersSaturating(mod1,mod2,size);
 
-	calcNextOscSampleFmBlock(&hatVoice.osc,mod1,buf,size,0.5f, hatVoice.pwm) ;
+	calcNextOscSampleFmBlock(&h->osc,mod1,buf,size,0.5f, h->pwm) ;
 
 #if USE_REVERB
 	if(fxBus.fxType != FX_REVERB)
 	{
 #endif
-		SVF_calcBlockZDF(&hatVoice.filter,hatVoice.filterType,buf,size);
+		SVF_calcBlockZDF(&h->filter,h->filterType,buf,size);
 
 #if USE_REVERB
 	}
 	else
 	{
-		SVF_calcBlockCheapZDF(&hatVoice.filter,hatVoice.filterType,buf,size);
+		SVF_calcBlockCheapZDF(&h->filter,h->filterType,buf,size);
 	}
 #endif
 	//calc transient sample
-	transient_calcBlock(&hatVoice.transGen,mod1,size);
+	transient_calcBlock(&h->transGen,mod1,size);
 
-	uint8_t j;
-	if(hatVoice.volumeMod)
+	if(h->volumeMod)
 	{
-		hatVoice.combinedVolume = hatVoice.vol * hatVoice.velo * hatVoice.egValueOscVol; ;
-		//const float vol =
-
-#if 1
-			int32_t* x = (int32_t*)buf;
-			int32_t* y = (int32_t*)mod1;
-
-			//add filter to buffer
-			for(uint8_t i=0;i<size/2;i++)
-			{
-				x[i] = __QADD16(x[i],y[i]);
-			}
-
-			for(j=0;j<size;j++)
-			{
-				//add volume
-				buf[j] *=  hatVoice.combinedVolume ;//* calcOnePole( &hatVoice.FaderVolumeFilter, adc_getFaderVolume(5));
-			}
-#else
-		for(j=0;j<size;j++)
-		{
-			//add filter to buffer
-			buf[j] = __QADD16(buf[j],mod1[j]);
-			buf[j] *= vol;
-		}
-#endif
+		h->combinedVolume = h->vol * h->velo * h->egValueOscVol;
 	}
 	else
 	{
-		hatVoice.combinedVolume = hatVoice.vol * hatVoice.egValueOscVol;
-		//const float vol = hatVoice.combinedVolume ;
-#if 1
-			int32_t* x = (int32_t*)buf;
-			int32_t* y = (int32_t*)mod1;
-
-			//add filter to buffer
-			for(uint8_t i=0;i<size/2;i++)
-			{
-				x[i] = __QADD16(x[i],y[i]);
-			}
-
-			for(j=0;j<size;j++)
-			{
-				//add volume
-				buf[j] *=  hatVoice.combinedVolume ;//* calcOnePole( &hatVoice.FaderVolumeFilter, adc_getFaderVolume(5));
-			}
-#else
-		for(j=0;j<size;j++)
-		{
-			//add filter to buffer
-			buf[j] = __QADD16(buf[j],mod1[j]);
-
-			buf[j] *= vol;
-		}
-#endif
+		h->combinedVolume = h->vol * h->egValueOscVol;
 	}
 
-	calcDistBlock(&hatVoice.distortion,buf,size);
+	int32_t* x = (int32_t*)buf;
+	int32_t* y = (int32_t*)mod1;
+
+	//add transient to buffer
+	for(uint8_t i=0;i<size/2;i++)
+	{
+		x[i] = __QADD16(x[i],y[i]);
+	}
+
+	for(uint8_t j=0;j<size;j++)
+	{
+		//add volume
+		buf[j] *=  h->combinedVolume;
+	}
+
+	calcDistBlock(&h->distortion,buf,size);
 }
 //---------------------------------------------------
-
+void HiHat_calcSyncBlock(int16_t* buf, const uint8_t size)
+{
+	hh_calcSyncBlock(&hatVoice, buf, size);
+}
+//---------------------------------------------------
+void HiHat2_calcSyncBlock(int16_t* buf, const uint8_t size)
+{
+	hh_calcSyncBlock(&hatVoice2, buf, size);
+}
+//---------------------------------------------------

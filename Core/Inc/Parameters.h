@@ -395,6 +395,55 @@ enum ParamEnums
 	PAR_CV_SRC_17,
 	PAR_CV_SRC_18,
 
+	//#########################################
+	//######## GOLEM 2 kit parameters #########
+	//#########################################
+	// Appended after the mod matrix so kits saved with the official firmware still load:
+	// bytes missing from older kit files read as 0. These are above 255, so the menu sends
+	// them as CC3 and they are applied in golem_setParam() (MidiParser.c).
+	// Keep them before END_OF_SOUND_PARAMETERS and never add parameters after the globals.
+
+	// Separate open hi-hat (voice 7). PAR_HH7_VALID holds GOLEM_KIT_MARKER in kits saved with
+	// GOLEM 2. Other kits (official firmware, Golem 1) are upgraded on load: voice 7 starts as a
+	// copy of the old shared hat (open decay, choke on) so they sound the same as before.
+	PAR_HH7_VALID,				//301
+	PAR_HH7_COARSE,
+	PAR_HH7_FINE,
+	PAR_HH7_WAVE1,
+	PAR_HH7_PWM,
+	PAR_HH7_ATTACK,
+	PAR_HH7_DECAY,
+	PAR_HH7_SLOPE,
+	PAR_HH7_VOLUME_MOD,
+	PAR_HH7_MOD_OSC_F1,
+	PAR_HH7_MOD_OSC_F2,
+	PAR_HH7_MOD_OSC_GAIN1,
+	PAR_HH7_MOD_OSC_GAIN2,
+	PAR_HH7_WAVE2,
+	PAR_HH7_WAVE3,
+	PAR_HH7_TRANS_WAVE,
+	PAR_HH7_TRANS_VOL,
+	PAR_HH7_TRANS_FREQ,
+	PAR_HH7_FILTER_FREQ,
+	PAR_HH7_RESO,
+	PAR_HH7_FILTER_TYPE,
+	PAR_HH7_FILTER_DRIVE,
+	PAR_HH7_VOL,
+	PAR_HH7_PAN,
+	PAR_HH7_DECIMATION,
+	PAR_HH7_DISTORTION,
+	PAR_HH7_AUDIO_OUT,
+	PAR_HH7_CHOKE,				//328 - 1: the closed hat chokes the open hat
+
+	// Per voice FX send (0 = off). The voice keeps its own output and additionally feeds
+	// the FX bus with this amount; the FX dry/wet acts as the return level for sends.
+	PAR_FX_SEND1,				//329
+	PAR_FX_SEND2,
+	PAR_FX_SEND3,
+	PAR_FX_SEND4,
+	PAR_FX_SEND5,
+	PAR_FX_SEND6,
+	PAR_FX_SEND7,				//335
 
 	//#########################################
 	//######## End of sound Parameters ########

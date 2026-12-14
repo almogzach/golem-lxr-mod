@@ -523,6 +523,8 @@ const char shortNames[][4]  =
 	{"v/o"},
 	{"cv"},
 	{"mtg"},
+	{"chk"},	// GOLEM 2: choke
+	{"snd"},	// GOLEM 2: FX send
 
 };
 //-----------------------------------------------------------------
@@ -658,6 +660,8 @@ const char longNames[][16] =
 	{"1V/Oct"},
 	{"CV Save"},
 	{"MrphTrgt"},
+	{"HH Choke"},	// GOLEM 2
+	{"FX Send"},	// GOLEM 2
 };
 
 
