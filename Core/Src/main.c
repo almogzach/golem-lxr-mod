@@ -15,6 +15,7 @@
 #include "menu/menu.h"
 #include "IO/DIO.h"
 #include "menu/screensaver.h"
+#include "Soundengine/GolemClock.h"
 #include "ledHandler.h"
 #include "buttonHandler.h"
 #include "encoder.h"
@@ -522,6 +523,7 @@ voiceControl_start();
 	  adc_checkPots();
 	  soundengine_process();
 	//  menu_tick();
+	  golemClock_process();	// GOLEM 2: tempo -> LFO sync, synced delay
 	  screensaver_check();
 	  soundengine_process();
 	//  menu_tick();

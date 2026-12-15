@@ -16,6 +16,7 @@
 #include "Soundengine/FxBus.h"
 #include "Soundengine/DSPAudio/BufferTools.h"
 #include "Soundengine/DSPAudio/mixer.h"
+#include "Soundengine/GolemClock.h"	// GOLEM 2
 INDTCMZ FxBus fxBus;
 
 void FxBus_init()
@@ -170,7 +171,11 @@ IN_ITCM_RAM void FxBus_updateParameter()
 
 	case FX_DELAY:
 		Delay_setRange(&fxBus.delay, fxBus.parameter[1]);
-		Delay_setDelayTime(&fxBus.delay, fxBus.parameter[0]);
+		// GOLEM 2: a synced delay gets its time from GolemClock (note value of the time knob)
+		if(!(golemClock_delaySync && golemClock_bpm() > 0.f))
+		{
+			Delay_setDelayTime(&fxBus.delay, fxBus.parameter[0]);
+		}
 		Delay_setFilter(&fxBus.delay, fxBus.parameter[2]);
 		Delay_setFeedback(&fxBus.delay, fxBus.parameter[3]);
 

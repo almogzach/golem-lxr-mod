@@ -32,6 +32,8 @@
 #include <frontPanelParser_ui.h>
 #include "front.h"
 #include "Soundengine/FxBus.h"
+#include "Soundengine/GolemClock.h"	// GOLEM 2
+#include "menu/golemScreen.h"	// GOLEM 2
 //#include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/Soundengine.h"
 
@@ -264,6 +266,9 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_SMP_START, CAT_TRANS, LONG_SMP_START},/*TEXT_SMP_START*/ // GOLEM 2
 		{SHORT_SMP_LEN, CAT_TRANS, LONG_SMP_LEN},/*TEXT_SMP_LEN*/ // GOLEM 2
 		{SHORT_VEL_PITCH, CAT_VOICE, LONG_VEL_PITCH},/*TEXT_VEL_PITCH*/ // GOLEM 2
+		{SHORT_SAVER_TIME, CAT_GLOBAL, LONG_SAVER_TIME},/*TEXT_SAVER_TIME*/ // GOLEM 2
+		{SHORT_BEAT_VOICE, CAT_GLOBAL, LONG_BEAT_VOICE},/*TEXT_BEAT_VOICE*/ // GOLEM 2
+		{SHORT_CV5_MODE, CAT_GLOBAL, LONG_CV5_MODE},/*TEXT_CV5_MODE*/ // GOLEM 2
 
 
 
@@ -670,9 +675,9 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 	    /*PAR_MIDI_CHAN_6*/ 	DTYPE_1B16,
 	   /*PAR_CV_SAVE*/ 			DTYPE_MENU| (MENU_CV_SAVE<<8),
 	    /*PAR_FOLLOW*/ 			DTYPE_ON_OFF,//DTYPE_MENU | (MENU_FOLLOW<<8),
-	    /*PAR_QUANTISATION*/ 	DTYPE_MENU | (MENU_SEQ_QUANT<<8),
-	    /*PAR_SCREENSAVER_ON_OFF*/ DTYPE_ON_OFF,						//261
-	    /*PAR_MIDI_MODE*/ 		DTYPE_MENU | (MENU_MIDI<<8),			  // This is now unused.
+	    /*PAR_QUANTISATION*/ 	DTYPE_MENU | (MENU_SAVER_TIME<<8),		// GOLEM 2: screensaver time
+	    /*PAR_SCREENSAVER_ON_OFF*/ DTYPE_MENU | (MENU_SCREENSAVER<<8),	// GOLEM 2: screensaver scene //261
+	    /*PAR_MIDI_MODE*/ 		DTYPE_MENU | (MENU_BEAT_VOICE<<8),		// GOLEM 2: beat voice (was unused)
 	    /*PAR_MIDI_CHAN_7*/ 	DTYPE_1B16,
 	    /*PAR_MIDI_ROUTING*/	DTYPE_MENU | (MENU_MIDI_ROUTING<<8),
 	    /*PAR_MIDI_FILT_TX*/    DTYPE_MENU | (MENU_MIDI_FILTERING<<8),
@@ -680,7 +685,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_PRESCALER_CLOCK_IN*/		DTYPE_MENU | (MENU_PPQ_IN<<8),
 		/*PAR_PRESCALER_CLOCK_OUT1*/	DTYPE_MENU | (MENU_PPQ_OUT<<8),
 		/*PAR_PRESCALER_CLOCK_OUT2*/	DTYPE_MENU | (MENU_PPQ_OUT<<8),
-		/*PAR_TRIGGER_GATE_MODE*/	DTYPE_ON_OFF,
+		/*PAR_TRIGGER_GATE_MODE*/	DTYPE_MENU | (MENU_CV5_MODE<<8),	// GOLEM 2: CV5 mode (was unused)
 	    /*PAR_BAR_RESET_MODE*/  DTYPE_ON_OFF,
 	    /*PAR_MIDI_CHAN_GLOBAL*/DTYPE_1B16,		// global midi channel
 
@@ -1133,6 +1138,10 @@ void menu_tick()
 		}
 	}
 
+
+	// GOLEM 2: the screensaver owns the display (graphic mode). A text transfer that already
+	// started is finished first; the screensaver waits for that (screensaver_check)
+	if(screensaver_Active && (display_refresh_state == 0)) return;
 
 	if(display_needs_clear_all && (display_refresh_state == 0))
 	{
@@ -1698,6 +1707,16 @@ static void menu_displayModTargetShort(uint8_t curParmVal, char *valueAsText, ch
 }
 
 //-----------------------------------------------------------------
+// GOLEM 2: with a synced delay the delay time knob picks a note value. Returns 1 if buf was set
+static uint8_t golem_delayNoteText(uint16_t parNr, uint8_t value, char* buf)
+{
+	if(parNr != PAR_FX_P1 || activeParameters[PAR_FX_TYPE] != FX_DELAY || !(activeParameters[PAR_FX_DELAY_TYPE] & 2))
+		return 0;
+	const char* n = golemClock_delayNoteName(value);
+	for(int i=0;i<3;i++) buf[i] = (n[i] && (i==0 || n[i-1])) ? n[i] : ' ';
+	return 1;
+}
+//-----------------------------------------------------------------
 // paint the screen when in normal parameter edit mode
 // (as opposed to repainting the load save screen)
 void menu_repaintGeneric()
@@ -1879,6 +1898,7 @@ void menu_repaintGeneric()
 
 
 			} //switch(parameters_dtypes[parNr] & 0x0F) end
+			golem_delayNoteText(parNr, curParmVal, &editDisplayBuffer[1][13]);	// GOLEM 2
 
 		} // parameter type is not automation target
 
@@ -2016,6 +2036,7 @@ void menu_repaintGeneric()
 
 
 				} //switch(parameters[parNr].dtype&0x0F) end
+				golem_delayNoteText(parNr, curParmVal, valueAsText);	// GOLEM 2
 
 			} // if(parNr==PAR_NONE)
 
@@ -2904,6 +2925,16 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_CV_SAVE:
 		return cvSaveNames[0][0];
 
+	// GOLEM 2
+	case MENU_SCREENSAVER:
+		return screensaverNames[0][0];
+	case MENU_SAVER_TIME:
+		return saverTimeNames[0][0];
+	case MENU_BEAT_VOICE:
+		return beatVoiceNames[0][0];
+	case MENU_CV5_MODE:
+		return cv5ModeNames[0][0];
+
 	default:
 		return 0;
 	}
@@ -3018,6 +3049,20 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 	case MENU_CV_SAVE:
 		p=cvSaveNames[curParmVal+1];
 			break;
+
+	// GOLEM 2 (values past the end show "---")
+	case MENU_SCREENSAVER:
+		p = curParmVal < screensaverNames[0][0] ? screensaverNames[curParmVal+1] : menuText_dash;
+		break;
+	case MENU_SAVER_TIME:
+		p = curParmVal < saverTimeNames[0][0] ? saverTimeNames[curParmVal+1] : menuText_dash;
+		break;
+	case MENU_BEAT_VOICE:
+		p = curParmVal < beatVoiceNames[0][0] ? beatVoiceNames[curParmVal+1] : menuText_dash;
+		break;
+	case MENU_CV5_MODE:
+		p = curParmVal < cv5ModeNames[0][0] ? cv5ModeNames[curParmVal+1] : menuText_dash;
+		break;
 
 
 	default:
@@ -3935,8 +3980,17 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 		break;
 		*/
 
-	case PAR_SCREENSAVER_ON_OFF:
+	case PAR_SCREENSAVER_ON_OFF:	// GOLEM 2: screensaver scene
+		if(value >= GOLEM_SAVER_NUM) activeParameters[paramNr] = GOLEM_SAVER_ALL;
+		break;
 
+	case PAR_QUANTISATION:			// GOLEM 2: screensaver time
+		if(value >= saverTimeNames[0][0]) activeParameters[paramNr] = 0;
+		break;
+
+	case PAR_MIDI_MODE:				// GOLEM 2: beat voice
+		if(value >= 7) activeParameters[paramNr] = value = 0;
+		golemClock_beatVoice = value;
 		break;
 
 	case PAR_BPM:
@@ -4114,9 +4168,10 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_PRESCALER_CLOCK_OUT2:
 			frontPanel_sendData(SEQ_CC, SEQ_TRIGGER_OUT2_PPQ, value);
 			break;
-	case PAR_TRIG_GATE_MODE:
-			frontPanel_sendData(SEQ_CC, SEQ_TRIGGER_GATE_MODE, value);
-			break;
+	case PAR_TRIG_GATE_MODE:		// GOLEM 2: CV5 mode (the stock gate mode was not used on the module)
+		if(value >= GOLEM_CV5_NUM_MODES) activeParameters[paramNr] = value = GOLEM_CV5_CV;
+		golemClock_cv5Mode = value;
+		break;
 	case PAR_BAR_RESET_MODE:
 		frontPanel_sendData(SEQ_CC, SEQ_BAR_RESET_MODE, value);
 		break;

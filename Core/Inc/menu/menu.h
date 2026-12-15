@@ -282,6 +282,9 @@ enum NamesEnum
 	TEXT_SMP_START,		// GOLEM 2: user sample start
 	TEXT_SMP_LEN,		// GOLEM 2: user sample length
 	TEXT_VEL_PITCH,		// GOLEM 2: hat pitch follows velocity
+	TEXT_SAVER_TIME,	// GOLEM 2: screensaver time
+	TEXT_BEAT_VOICE,	// GOLEM 2: voice that gives the tempo
+	TEXT_CV5_MODE,		// GOLEM 2: CV5 as CV or clock
 
 
 	NUM_NAMES
@@ -401,6 +404,9 @@ enum shortNamesEnum
 	SHORT_SMP_START,	// GOLEM 2
 	SHORT_SMP_LEN,		// GOLEM 2
 	SHORT_VEL_PITCH,	// GOLEM 2
+	SHORT_SAVER_TIME,	// GOLEM 2
+	SHORT_BEAT_VOICE,	// GOLEM 2
+	SHORT_CV5_MODE,		// GOLEM 2
 
 	
 };
@@ -539,7 +545,10 @@ enum longNamesEnum
 	LONG_FX_SEND,		// GOLEM 2
 	LONG_SMP_START,		// GOLEM 2
 	LONG_SMP_LEN,		// GOLEM 2
-	LONG_VEL_PITCH		// GOLEM 2
+	LONG_VEL_PITCH,		// GOLEM 2
+	LONG_SAVER_TIME,	// GOLEM 2
+	LONG_BEAT_VOICE,	// GOLEM 2
+	LONG_CV5_MODE		// GOLEM 2
 	
 };
 

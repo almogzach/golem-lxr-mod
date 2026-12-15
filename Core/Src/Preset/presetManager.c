@@ -880,9 +880,10 @@ void preset_loadDefaultGlobals()
 	activeParameters[PAR_CV_SAVE] = 0;
 	activeParameters[PAR_FOLLOW] = 0;
 
-	activeParameters[PAR_QUANTISATION] = 0;
+	activeParameters[PAR_QUANTISATION] = 0;	// GOLEM 2: screensaver time 2 min
+	activeParameters[PAR_MIDI_MODE] = 0;	// GOLEM 2: beat voice 1
 
-	activeParameters[PAR_SCREENSAVER_ON_OFF] = 1;
+	activeParameters[PAR_SCREENSAVER_ON_OFF] = 1;	// GOLEM 2: all scenes
 
 	activeParameters[PAR_MIDI_ROUTING] = 0;
 	activeParameters[PAR_MIDI_FILT_TX] = 15;	//all
@@ -891,7 +892,7 @@ void preset_loadDefaultGlobals()
 	activeParameters[PAR_PRESCALER_CLOCK_IN] = 0; //all
 	activeParameters[PAR_PRESCALER_CLOCK_OUT1] = 0; //all
 	activeParameters[PAR_PRESCALER_CLOCK_OUT2] = 0; //all
-	activeParameters[PAR_TRIG_GATE_MODE] = 0; //all
+	activeParameters[PAR_TRIG_GATE_MODE] = 0; // GOLEM 2: CV5 is a CV
 
 	activeParameters[PAR_BAR_RESET_MODE] = 1; //all
 	activeParameters[PAR_MIDI_CHAN_GLOBAL] = 0; //all

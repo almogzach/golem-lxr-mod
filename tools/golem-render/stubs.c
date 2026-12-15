@@ -9,6 +9,12 @@
 
 FPU_Type host_fpu;
 DWT_Type host_dwt;
+/* GOLEM 2: tempo clock and screensaver hooks (no screen and no ms clock in the renderer) */
+uint32_t host_tick;
+uint32_t HAL_GetTick(void) { return host_tick; }
+#ifndef GOLEM_SCREEN_PREVIEW
+void golemScreen_hit(uint8_t voice, uint8_t vel) { (void)voice; (void)vel; }
+#endif
 RNG_HandleTypeDef hrng;
 uint8_t activeParameters[NUM_PARAMS];
 uint8_t menu_activePage = 0;

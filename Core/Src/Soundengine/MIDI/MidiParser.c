@@ -31,6 +31,7 @@
 #include "Soundengine/FxBus.h"
 #include "Parameters.h"
 #include "Soundengine/GolemParams.h"	// GOLEM 2
+#include "Soundengine/GolemClock.h"	// GOLEM 2
 #include "IO/DIO.h"
 
 static uint16_t midiParser_activeNrpnNumber = 0;
@@ -1583,7 +1584,9 @@ void midiParser_ccHandler(MidiMsg msg, uint8_t updateOriginalValue, uint8_t isFl
 				break;
 
 			case CC2_FX_DELAY_TYPE:
-				fxBus.delay.delayType = value.itg;
+				// GOLEM 2: types 2 and 3 are the delay and ping pong with the time synced to the tempo
+				fxBus.delay.delayType = value.itg & 1;
+				golemClock_delaySync = (value.itg >> 1) & 1;
 			break;
 
 			case CC2_1VOCT_1:

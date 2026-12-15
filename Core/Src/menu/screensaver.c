@@ -4,6 +4,11 @@
  * Created: 25.01.2013 17:08:02
  *  Author: Julian
  *
+ * GOLEM 2: the screensaver shows animations in the OLED's graphic mode (menu/golemScreen.c):
+ * the golem, a beat meter and a drum roll, or all of them in turn. The global screensaver
+ * setting picks the scene (0 = off), the screensaver time setting picks the timeout.
+ * The stock firmware's dot animation was removed.
+ *
  * Copyright (C) 2012-2026 Erica Synths
  * SPDX-License-Identifier: GPL-3.0-only
  *
@@ -15,439 +20,72 @@
 //screensaver mode if the controls are not touched for a while
 #include "lcd.h"
 #include "menu/screensaver.h"
+#include "menu/golemScreen.h"
 
 #include "menu/menu.h"
-#include "delay.h"
-#include "graphic.h"
 #include "Soundengine/Soundengine.h"
 
-#define SCREENSAVER_ACTIVE 1
-
 //stuff for activation logic
-volatile uint32_t screensaver_timer = 0;
-#define SCREENSAVER_TIMEOUT 2//[minutes]
-#define SCREENSAVER_SYSTICK (uint32_t)(((SCREENSAVER_TIMEOUT*60) *1000))/// (1.f / ((F_CPU/1024.f)/256.f))))
+volatile uint32_t screensaver_timer = 0;	// [ms], counted in SysTick
 volatile uint8_t screensaver_Active=0;
-volatile uint32_t screensaver_Timeout=SCREENSAVER_SYSTICK;
 
+extern uint8_t display_refresh_state;	// menu.c: 0 = no text transfer running
 
-//stuff for fancy drawing
-static uint32_t screensaver_processTime = 0;
-#define SCREENSAVER_PROCESS_SPEED 500//((0.5) / (1.f / ((F_CPU/1024.f)/256.f)))
-enum
+// GOLEM 2: timeouts of the screensaver time setting (PAR_QUANTISATION), see saverTimeNames
+static const uint32_t screensaver_timeoutMs[6] = {2*60000u, 5*60000u, 10*60000u, 10000u, 30000u, 60000u};
+
+static uint32_t screensaver_getTimeout(void)
 {
-	CELL_NEW_POS,
-	CELL_OFF,
-	CELL_OFF_WAIT,
-	CELL_1_SET_CURSOR,
-	CELL_1_PRINT,
-	CELL_1_WAIT,
-	CELL_2_SET_CURSOR,
-	CELL_2_PRINT,
-	CELL_2_WAIT,
-	CELL_3_SET_CURSOR,
-	CELL_3_PRINT,
-	CELL_3_WAIT,
-
-
-};
-
-uint8_t screensaver_activeCell = 0;
-uint8_t screensaver_cellState = CELL_OFF;
-
-uint16_t screensaver_rng =  0;	//*<temporary var for rng generation*/
-//------------------------------------------------------------------
-uint8_t screensaver_pseudoRng()
-{
-	screensaver_rng++;
-	screensaver_rng *= 3;
-	return (screensaver_rng >> 2) & 0xFF;
+	const uint8_t i = activeParameters[PAR_QUANTISATION];
+	return screensaver_timeoutMs[i < 6 ? i : 0];
 }
 //------------------------------------------------------------------
 void screensaver_touch()
 {
 	screensaver_timer = 0;
-	screensaver_Timeout = SCREENSAVER_SYSTICK;
 
 	if(screensaver_Active)
 	{
-		//while(sendDisplayBuffer() != 0); //wrong! we wan't to clean the screensaver pipeline, noit the normal menu one!
 #if USE_INTERRUPT_ONLY_DURING_SAVE_PROJ
-	HAL_TIM_Base_Start_IT(&htim2);	//calc sample interrupt - prio 1
+		HAL_TIM_Base_Start_IT(&htim2);	//calc sample interrupt - prio 1
 #endif
-		while(screensaver_process() != 0) soundengine_process();
+		golemScreen_leave();	// back to character mode (keeps the audio running)
 
 #if USE_INTERRUPT_ONLY_DURING_SAVE_PROJ
-	HAL_TIM_Base_Stop_IT(&htim2);	//calc sample interrupt - prio 1
+		HAL_TIM_Base_Stop_IT(&htim2);	//calc sample interrupt - prio 1
 #endif
-		//lcd_turnOn(1,0);
 		screensaver_Active = 0;
 		menu_repaintAll();
 	}	
 }
 //------------------------------------------------------------------
-//draw some fancy stuff on the LCD
-
-
-Framebuffer framebuffer[2][8];
-uint8_t x=0;
-uint8_t y = 0;
-
 uint8_t screensaver_process()
 {
-
-#if PLASMA_SCREENSAVER
-	switch(screensaver_cellState)
-	{
-	case 0:
-		if(lcd_clear_nonblock())
-		{
-			screensaver_cellState++;
-		}
-		break;
-
-	case 1:
-		//print custom characters
-		lcd_home();
-		lcd_clear();
-		lcd_setcursor(0,1);
-		lcd_data(0);
-		lcd_data(1);
-		lcd_data(2);
-		lcd_data(3);
-		lcd_data(0);
-		lcd_data(1);
-		lcd_data(2);
-		lcd_data(3);
-		lcd_data(0);
-		lcd_data(1);
-		lcd_data(2);
-		lcd_data(3);
-		lcd_data(0);
-		lcd_data(1);
-		lcd_data(2);
-		lcd_data(3);
-
-		lcd_setcursor(0,2);
-		lcd_data(4);
-		lcd_data(5);
-		lcd_data(6);
-		lcd_data(7);
-		lcd_data(4);
-		lcd_data(5);
-		lcd_data(6);
-		lcd_data(7);
-		lcd_data(4);
-		lcd_data(5);
-		lcd_data(6);
-		lcd_data(7);
-		lcd_data(4);
-		lcd_data(5);
-		lcd_data(6);
-		lcd_data(7);
-		screensaver_cellState++;
-		break;
-
-	case 2:
-	{
-		graphic_tick();
-		//if(HAL_GetTick() >= screensaver_processTime )
-		{
-		//update framebuffer
-
-		//send framebuffer
-	    // Startposition des Zeichens einstellen
-
-
-			lcd_command( LCD_SET_CGADR | (uint8_t)(0<<3) );
-			// Bitmuster uebertragen
-			for ( uint8_t i=0; i<8; i++ )
-			{
-				lcd_data( framebuffer[0][i].chars.char1 );
-			}
-
-			lcd_command( LCD_SET_CGADR | (uint8_t)(1<<3) );
-			// Bitmuster uebertragen
-			for ( uint8_t i=0; i<8; i++ )
-			{
-				lcd_data( framebuffer[0][i].chars.char2 );
-			}
-
-			lcd_command( LCD_SET_CGADR | (uint8_t)(2<<3) );
-			// Bitmuster uebertragen
-			for ( uint8_t i=0; i<8; i++ )
-			{
-				lcd_data( framebuffer[0][i].chars.char3 );
-			}
-
-			lcd_command( LCD_SET_CGADR | (uint8_t)(3<<3) );
-			// Bitmuster uebertragen
-			for ( uint8_t i=0; i<8; i++ )
-			{
-				lcd_data( framebuffer[0][i].chars.char4 );
-			}
-
-			lcd_command( LCD_SET_CGADR | (uint8_t)(4<<3) );
-			// Bitmuster uebertragen
-			for ( uint8_t i=0; i<8; i++ )
-			{
-				lcd_data( framebuffer[1][i].chars.char1 );
-			}
-
-			lcd_command( LCD_SET_CGADR | (uint8_t)(5<<3) );
-			// Bitmuster uebertragen
-			for ( uint8_t i=0; i<8; i++ )
-			{
-				lcd_data( framebuffer[1][i].chars.char2 );
-			}
-
-			lcd_command( LCD_SET_CGADR | (uint8_t)(6<<3) );
-			// Bitmuster uebertragen
-			for ( uint8_t i=0; i<8; i++ )
-			{
-				lcd_data( framebuffer[1][i].chars.char3 );
-			}
-
-			lcd_command( LCD_SET_CGADR | (uint8_t)(7<<3) );
-			// Bitmuster uebertragen
-			for ( uint8_t i=0; i<8; i++ )
-			{
-				lcd_data( framebuffer[1][i].chars.char4 );
-			}
-
-			screensaver_cellState++;
-		}
-		}
-	break;
-
-	case 3:
-		//generate new gfx
-#if 0
-	{
-
-
-		uint8_t row = y>7?1:0;
-
-		framebuffer[row][y%8].itg |= (1<<(19-x));
-
-		x++;
-		if(x>=20)
-		{
-			x=0;
-			y++;
-			if(y>=16) y=0;
-		}
-	}
-#elif 1
-		for(uint8_t y=0;y<16;y++)
-		{
-			uint8_t row = y>7?1:0;
-
-			for(uint8_t x=0;x<20;x++)
-			{
-
-				uint8_t value = graphic_calcPlasma(x,y);
-				if(value)
-				{
-					//set pixel
-					framebuffer[row][y%8].itg |= (1<<(19-x));
-				}
-				else
-				{
-					//remove pixel
-					framebuffer[row][y%8].itg &= ~(1<<(19-x));
-				}
-			}
-		}
-#else
-		graphic_drawLineArt(framebuffer);
-#endif
-		screensaver_processTime = ( HAL_GetTick() + SCREENSAVER_PROCESS_SPEED);
-
-
-		screensaver_cellState = 2;
-		break;
-
-	}
-
-
-
-
-
-#else
-	char text[2];
-	text[1] = 0;
-
-	while(sendDisplayBuffer() != 0);
-
-	switch(screensaver_cellState)
-	{
-		default:
-			break;
-
-		case CELL_NEW_POS:
-			if(HAL_GetTick() >= screensaver_processTime )
-			{
-				screensaver_processTime = ( HAL_GetTick() + SCREENSAVER_PROCESS_SPEED);
-
-
-				screensaver_activeCell = screensaver_pseudoRng()&0x1f; //value between 0 and 31
-
-				screensaver_cellState = CELL_OFF;
-				return 0;
-			}
-			break;
-
-			case CELL_OFF:
-				//lcd_clear();
-				if(lcd_clear_nonblock())
-				{
-					screensaver_processTime = ( HAL_GetTick() + SCREENSAVER_PROCESS_SPEED);
-					screensaver_cellState = CELL_OFF_WAIT;
-					return 0;
-				}
-				break;
-
-			case CELL_OFF_WAIT:
-				if(HAL_GetTick() >= screensaver_processTime )
-				{
-					screensaver_cellState = CELL_1_SET_CURSOR;
-					return 0;
-				}
-				break;
-
-			case CELL_1_SET_CURSOR:
-				if(screensaver_activeCell>15)
-				{
-					if(lcd_setcursor_nonBlock((uint8_t)(screensaver_activeCell-16),2))
-					{
-						screensaver_cellState = CELL_1_PRINT;
-						return 0;
-					}
-				}
-				else
-				{
-					if(lcd_setcursor_nonBlock(screensaver_activeCell,1))
-					{
-						screensaver_cellState = CELL_1_PRINT;
-						return 0;
-					}
-				}
-			break;
-
-			case CELL_1_PRINT:
-				text[0] = '.'; //.
-				//lcd_string(text);
-				if(lcd_data_nonBlock(text[0]))
-				{
-					screensaver_processTime = ( HAL_GetTick() + SCREENSAVER_PROCESS_SPEED);
-					screensaver_cellState = CELL_1_WAIT;
-					return 0;
-				}
-				break;
-
-			case CELL_1_WAIT:
-				if(HAL_GetTick() >= screensaver_processTime )
-				{
-					screensaver_cellState = CELL_2_SET_CURSOR;
-					return 0;
-				}
-				break;
-
-			case CELL_2_SET_CURSOR:
-				if(screensaver_activeCell>15)
-				{
-					if(lcd_setcursor_nonBlock((uint8_t)(screensaver_activeCell-16),2))
-					{
-						screensaver_cellState = CELL_2_PRINT;
-						return 0;
-					}
-				}
-				else
-				{
-					if(lcd_setcursor_nonBlock(screensaver_activeCell,1))
-					{
-
-						screensaver_cellState = CELL_2_PRINT;
-						return 0;
-					}
-				}
-			break;
-
-			case CELL_2_PRINT:
-				text[0] = 'o'; //o
-				//lcd_string(text);
-				if(lcd_data_nonBlock(text[0]))
-				{
-					screensaver_processTime = ( HAL_GetTick() + SCREENSAVER_PROCESS_SPEED);
-					screensaver_cellState = CELL_2_WAIT;
-					return 0;
-				}
-
-			break;
-
-			case CELL_2_WAIT:
-				if(HAL_GetTick() >= screensaver_processTime )
-				{
-					screensaver_cellState = CELL_3_SET_CURSOR;
-					return 0;
-				}
-				break;
-
-			case CELL_3_SET_CURSOR:
-				if(screensaver_activeCell>15)
-				{
-					if(lcd_setcursor_nonBlock((uint8_t)(screensaver_activeCell-16),2))
-					{
-						screensaver_cellState = CELL_3_PRINT;
-						return 0;
-					}
-				}
-				else
-				{
-					if(lcd_setcursor_nonBlock(screensaver_activeCell,1))
-					{
-						screensaver_cellState = CELL_3_PRINT;
-						return 0;
-					}
-				}
-			break;
-
-			case CELL_3_PRINT:
-			text[0] = '*'; //pop
-			//lcd_string(text);
-			if(lcd_data_nonBlock(text[0]))
-			{
-				screensaver_processTime = ( HAL_GetTick() + SCREENSAVER_PROCESS_SPEED);
-				screensaver_cellState = CELL_NEW_POS;
-				return 0;
-			}
-
-			break;
-	}
-
-
-	return 1;
-#endif
+	// wait until the menu's text transfer is done before the screensaver takes the display
+	if(display_refresh_state != 0) return 0;
+	return golemScreen_service(activeParameters[PAR_SCREENSAVER_ON_OFF]);
 }
 //------------------------------------------------------------------
 void screensaver_check()
 {
-	if(activeParameters[PAR_SCREENSAVER_ON_OFF])
+	const uint8_t setting = activeParameters[PAR_SCREENSAVER_ON_OFF];
+	if(setting != GOLEM_SAVER_OFF && setting < GOLEM_SAVER_NUM)
 	{
 		if( (!screensaver_Active) )
 		{
-			if(screensaver_timer >= screensaver_Timeout)
+			if(screensaver_timer >= screensaver_getTimeout())
 			{
-				//lcd_turnOn(0,0);
 				screensaver_Active = 1;	
-				screensaver_cellState = 0;
 			}
 		}
 		else
 		{
 			screensaver_process();
 		}	
+	}
+	else if(screensaver_Active)
+	{
+		screensaver_touch();
 	}
 };
 //------------------------------------------------------------------

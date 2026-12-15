@@ -91,6 +91,8 @@ static void run(const char* name, int voices)
 int main(void)
 {
 	SYST_RVR = 0xFFFFFF; SYST_CVR = 0; SYST_CSR = 7;
+	// the counter loads the reload value on its first tick (no interrupt): wait for that before reading it
+	while(SYST_CVR == 0) {}
 	calibrate();
 	printf("calibration: %.2f instructions per SysTick tick, block = %d samples = %.0f cycles at 216 MHz\n",
 		insnPerTick, OUTPUT_DMA_SIZE, 216e6 * OUTPUT_DMA_SIZE / 44100.0);

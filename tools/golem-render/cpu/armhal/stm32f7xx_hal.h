@@ -30,6 +30,7 @@ typedef enum { HAL_OK = 0, HAL_ERROR } HAL_StatusTypeDef;
 typedef struct { volatile uint32_t CYCCNT; } DWT_Type;
 extern DWT_Type host_dwt;
 #define DWT (&host_dwt)
+uint32_t HAL_GetTick(void);	/* GOLEM 2: GolemClock (stubs.c) */
 static inline uint32_t HAL_RCC_GetHCLKFreq(void) { return 216000000u; }
 typedef struct { int dummy; } RNG_HandleTypeDef;
 uint32_t HAL_RNG_GetRandomNumber(RNG_HandleTypeDef* h);

@@ -8,6 +8,7 @@ ENGINE_SRCS := $(wildcard $(CORE)/Src/Soundengine/DSPAudio/*.c) \
 	$(wildcard $(CORE)/Src/Soundengine/DSPAudio/FX/VerbTools/*.c) \
 	$(CORE)/Src/Soundengine/FxBus.c \
 	$(CORE)/Src/Soundengine/GolemParams.c \
+	$(CORE)/Src/Soundengine/GolemClock.c \
 	$(CORE)/Src/Soundengine/ModMatrix_Processor.c \
 	$(CORE)/Src/Soundengine/MIDI/MidiParser.c \
 	$(CORE)/Src/Soundengine/MIDI/CortexParser.c \

@@ -30,7 +30,16 @@ void lcd_home(void){ cx=cy=0; }
 void lcd_setcursor(uint8_t x, uint8_t y){ cx=x; cy=y? y-1:0; }
 uint8_t lcd_setcursor_nonBlock(uint8_t x, uint8_t y){ lcd_setcursor(x,y); return 1; }
 void lcd_string(const char* s){ while(*s) putc_(*s++); }
-uint8_t lcd_data_nonBlock(uint8_t d){ putc_(d); return 1; }
+/* GOLEM 2: WS0010 graphic mode (0x1F graphic, 0x17 text, 0x40|row, 0x80|column, data = 8 pixels) */
+uint8_t oledGraphic, oledGdram[2][100]; int oledRow, oledCol, oledBytes;
+uint8_t lcd_command_nonblock(uint8_t c){
+	if(c == 0x1F) oledGraphic = 1; else if(c == 0x17) oledGraphic = 0;
+	else if(oledGraphic && (c & 0xC0) == 0x40) oledRow = c & 1;
+	else if(oledGraphic && (c & 0x80)) oledCol = c & 0x7F;
+	return 1; }
+uint8_t lcd_data_nonBlock(uint8_t d){
+	if(oledGraphic){ if(oledCol < 100) oledGdram[oledRow][oledCol] = d; oledCol++; oledBytes++; return 1; }
+	putc_(d); return 1; }
 uint8_t lcd_turnOn_nonblock(uint8_t a, uint8_t b){ return 1; }
 void led_clearAllBlinkLeds(){} void led_clearLeds_1To8(){} void led_pulseLed(uint8_t l){} void led_reset(uint8_t l){}
 void led_setActiveSelectButton(uint8_t b){} void led_setActiveVoice(uint8_t v){} void led_setActiveVoiceLeds(uint8_t p){}

@@ -2,6 +2,10 @@
 #ifndef UITEST_HAL_H
 #define UITEST_HAL_H
 #include "../../hal/stm32f7xx_hal.h"
+/* the cycle counter moves on 10 us at every read, so waits on it end (OLED writer) */
+#undef DWT
+static inline DWT_Type* host_dwtStep(void) { host_dwt.CYCCNT += 2160u; return &host_dwt; }
+#define DWT (host_dwtStep())
 extern GPIO_TypeDef host_gpio[8];
 #define GPIOA (&host_gpio[0])
 #define GPIOB (&host_gpio[1])

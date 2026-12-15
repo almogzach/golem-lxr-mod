@@ -27,6 +27,7 @@
 #include "main.h"
 #include "encoder.h"
 #include "menu/screensaver.h"
+#include "Soundengine/GolemClock.h"	// GOLEM 2
 #include "Soundengine/globals.h"
 #include "IO/DIO.h"
 #include "IO/adcPots.h"
@@ -217,6 +218,7 @@ void SysTick_Handler(void)
 
 
 	  encoder_callback();
+	  golemClock_tick1ms();	// GOLEM 2: CV5 clock input
   /* USER CODE END SysTick_IRQn 1 */
 
   /* Handle triggers based on collected flags from EXTI */

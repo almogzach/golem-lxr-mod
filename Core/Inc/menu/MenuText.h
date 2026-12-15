@@ -45,6 +45,10 @@
 #define MENU_CV_SRC			26
 #define MENU_CV_SAVE		27
 #define MENU_AUDIO_OUT_FX	28
+#define MENU_SCREENSAVER	29	// GOLEM 2
+#define MENU_SAVER_TIME		30	// GOLEM 2
+#define MENU_BEAT_VOICE		31	// GOLEM 2
+#define MENU_CV5_MODE		32	// GOLEM 2
 
 //-----------------------------------------------------------------
 // Shared texts. Reduce mem usage by pooling common text
@@ -148,10 +152,49 @@ const char reverbNames[][4] =
 //-----------------------------------------------------------------
 const char delayNames[][4] =
 {
-	{2},		//number of entries
+	{4},		//number of entries
 	{"Del"},
 	{"Pp"},
+	{"DlS"},	// GOLEM 2: delay time synced to the tempo (note values)
+	{"PpS"},	// GOLEM 2: ping pong synced to the tempo
 
+};
+//-----------------------------------------------------------------
+// GOLEM 2: screensaver scene (global PAR_SCREENSAVER_ON_OFF)
+const char screensaverNames[][4] =
+{
+	{5},
+	{"off"},
+	{"all"},	// rotate the scenes
+	{"glm"},	// the golem
+	{"mtr"},	// beat meter
+	{"rol"},	// drum roll
+};
+// GOLEM 2: screensaver time (global PAR_QUANTISATION). 0 = 2 minutes like stock firmware
+const char saverTimeNames[][4] =
+{
+	{6},
+	{"2m"},
+	{"5m"},
+	{"10m"},
+	{"10s"},
+	{"30s"},
+	{"1m"},
+};
+// GOLEM 2: voice that sets the tempo when there is no clock (global PAR_MIDI_MODE)
+const char beatVoiceNames[][4] =
+{
+	{7},
+	{"1"},{"2"},{"3"},{"4"},{"5"},{"6"},{"7"},
+};
+// GOLEM 2: CV5 jack use (global PAR_TRIG_GATE_MODE): CV or clock at 1/4/24 pulses per quarter note
+const char cv5ModeNames[][4] =
+{
+	{4},
+	{"cv"},
+	{"1pq"},
+	{"4pq"},
+	{"24p"},
 };
 //-----------------------------------------------------------------
 const char ratioNames[][4] =
@@ -528,6 +571,9 @@ const char shortNames[][4]  =
 	{"sta"},	// GOLEM 2: sample start
 	{"len"},	// GOLEM 2: sample length
 	{"vpt"},	// GOLEM 2: hat velocity to pitch
+	{"tim"},	// GOLEM 2: screensaver time
+	{"bt"},		// GOLEM 2: beat voice
+	{"cv5"},	// GOLEM 2: CV5 mode
 
 };
 //-----------------------------------------------------------------
@@ -668,6 +714,9 @@ const char longNames[][16] =
 	{"SmpStart"},	// GOLEM 2
 	{"SmpLen"},	// GOLEM 2
 	{"VelPitch"},	// GOLEM 2
+	{"SaverTim"},	// GOLEM 2
+	{"BeatVoic"},	// GOLEM 2
+	{"CV5 Mode"},	// GOLEM 2
 };
 
 

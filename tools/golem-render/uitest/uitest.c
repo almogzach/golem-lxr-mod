@@ -7,6 +7,8 @@
  *   ./uitest load                    kit load page (Load/Save, turn, click)
  *   ./uitest mix [KITS]               voice 7, routing, choke, FX send with every effect,
  *                                    reverb, morph, save/reload, old kits, velocity pitch
+ *   ./uitest clock [KITS]             CV5 clock, tempo from hits, LFO sync, synced delay,
+ *                                    screensaver (OLED graphic mode emulated)
  *   ./uitest samples SAMPLES KITS    user samples: per-voice lists, wave knob range,
  *                                    every voice of every kit in KITS plays its sample
  *
@@ -561,11 +563,220 @@ static int testMix(const char* kitDir)
 	return failures;
 }
 
+
+/* ---------------- GOLEM 2: CV5 clock, tempo from hits, LFO sync, synced delay, screensaver ---------------- */
+#include "Soundengine/GolemClock.h"
+#include "Soundengine/FxBus.h"
+#include "Soundengine/DSPAudio/lfo.h"
+#include "menu/golemScreen.h"
+#include "menu/screensaver.h"
+extern uint16_t golemClock_testCv5;
+extern uint8_t oledGraphic, oledGdram[2][100]; extern int oledBytes; extern char lcdBuf[2][17];
+uint32_t lfo_calcPhaseInc(float freq, uint8_t sync);
+static void ms(int n) { for(int i=0;i<n;i++) { host_advance(1); golemClock_tick1ms(); } }
+/* clock pulses on CV5 (lo..hi ADC values), ppq pulses per beat, for durMs */
+static void pulses(float bpm, int ppq, int durMs, uint16_t lo, uint16_t hi, int widthMs)
+{
+	const double per = 60000.0 / bpm / ppq; double next = 0;
+	for(int t=0;t<durMs;t++)
+	{
+		golemClock_testCv5 = (t >= next && t < next + widthMs) ? hi : lo;
+		if(t >= next + widthMs) next += per;
+		ms(1);
+		if((t & 7) == 0) golemClock_process();
+	}
+	golemClock_testCv5 = lo;
+}
+/* clock pulses at 120 BPM 24 ppq while the audio runs (the FX only run with the audio) */
+static void runFx(int msTotal)
+{
+	int16_t a[OUTPUT_DMA_SIZE*2], b[OUTPUT_DMA_SIZE*2];
+	static double phase = 0; const double per = 60000.0 / 120.0 / 24;
+	for(int t=0;t<msTotal;t++)
+	{
+		golemClock_testCv5 = phase < 5 ? 4000 : 0;
+		ms(1); phase += 1; if(phase >= per) phase -= per;
+		if(t & 1) { golemClock_process(); for(int k=0;k<2;k++) mixer_calcNextSampleBlock(a,b); }
+	}
+}
+/* a hit the way the trigger inputs make one: queued, played by the next audio block */
+static void hitNow(uint8_t v, uint8_t vel) { int16_t a[OUTPUT_DMA_SIZE*2], b[OUTPUT_DMA_SIZE*2]; voiceControl_noteOn(v, 60, vel); mixer_calcNextSampleBlock(a,b); }
+static int near(float a, float b, float tol) { return fabsf(a - b) <= tol; }
+/* main loop with the screensaver */
+static void loopSaver(int n) { for(int i=0;i<n;i++) { loop(1); screensaver_timer += 2; screensaver_check(); } }
+
+static int testClock(const char* kitDir)
+{
+	boot(kitDir, 0);
+	char m[96];
+
+	// kits: synced LFOs now follow the tempo, list the ones that use it
+	int synced = 0;
+	for(int k=0;k<NUM_KIT_SLOTS;k++)
+		for(int l=0;l<6;l++)
+			if(mainParameters[k][PAR_SYNC_LFO1 + l]) { printf("     kit slot %d LFO %d sync %d\n", k, l+1, mainParameters[k][PAR_SYNC_LFO1 + l]); synced++; }
+	printf("     %d synced LFOs in the kits\n", synced);
+
+	// --- CV5 as clock ---
+	check(golemClock_cv5Mode == GOLEM_CV5_CV && golemClock_source() == GOLEM_TEMPO_NONE, "CV5 is a CV by default, no tempo");
+	const struct { int mode, ppq; float bpm; uint16_t lo, hi; int w; } ck[] = {
+		{GOLEM_CV5_CLOCK_24, 24, 120.f, 0, 4000, 5}, {GOLEM_CV5_CLOCK_4, 4, 140.f, 300, 2500, 10},
+		{GOLEM_CV5_CLOCK_1, 1, 93.f, 100, 1800, 15}, {GOLEM_CV5_CLOCK_24, 24, 174.f, 200, 3000, 3}};
+	for(int i=0;i<4;i++)
+	{
+		menu_parseGlobalParam(PAR_TRIG_GATE_MODE, (uint8_t)ck[i].mode);
+		pulses(ck[i].bpm, ck[i].ppq, 4000, ck[i].lo, ck[i].hi, ck[i].w);
+		sprintf(m, "CV5 clock %d ppq at %.0f BPM: %.2f BPM, source clock", ck[i].ppq, ck[i].bpm, golemClock_bpm());
+		check(golemClock_source() == GOLEM_TEMPO_CLOCK && near(golemClock_bpm(), ck[i].bpm, ck[i].bpm*0.01f), m);
+		ms(2500);
+		sprintf(m, "CV5 clock %d ppq stops: no tempo after 2.5 s", ck[i].ppq);
+		check(golemClock_source() == GOLEM_TEMPO_NONE, m);
+	}
+	// tempo change while running
+	menu_parseGlobalParam(PAR_TRIG_GATE_MODE, GOLEM_CV5_CLOCK_4);
+	pulses(100.f, 4, 3000, 0, 4000, 5); pulses(130.f, 4, 1500, 0, 4000, 5);
+	sprintf(m, "CV5 clock follows 100 -> 130 BPM within 1.5 s: %.2f", golemClock_bpm()); check(near(golemClock_bpm(), 130.f, 1.5f), m);
+	// a slow CV wobble is not a clock
+	menu_parseGlobalParam(PAR_TRIG_GATE_MODE, GOLEM_CV5_CLOCK_24); ms(2500);
+	for(int t=0;t<4000;t++) { golemClock_testCv5 = (uint16_t)(2000 + 60*sinf(t*0.01f)); ms(1); }
+	check(golemClock_source() == GOLEM_TEMPO_NONE, "CV5: a small CV wobble gives no clock");
+	// mod matrix ignores CV5 in clock mode
+	menu_parseGlobalParam(PAR_TRIG_GATE_MODE, GOLEM_CV5_CV);
+	check(golemClock_cv5Mode == GOLEM_CV5_CV, "CV5 back to CV");
+	menu_parseGlobalParam(PAR_TRIG_GATE_MODE, 9);
+	check(golemClock_cv5Mode == GOLEM_CV5_CV && activeParameters[PAR_TRIG_GATE_MODE] == 0, "CV5 mode out of range -> CV");
+
+	// --- tempo from the beat voice ---
+	ms(5000);
+	const struct { const char* what; float bpm; int voice; int pattern[8]; } hp[] = {
+		{"kick 4/4 128", 128.f, 0, {0,1,2,3,-1}},
+		{"kick 1 and 2-and, 120", 120.f, 0, {0,1500,-1}},		/* in ms within a 2 s bar, see below */
+		{"snare on 2 and 4, 96", 96.f, 3, {1,3,-1}},
+	};
+	for(int i=0;i<3;i++)
+	{
+		menu_parseGlobalParam(PAR_MIDI_MODE, (uint8_t)hp[i].voice);
+		const float beat = 60000.f / hp[i].bpm; float t0 = 0; int now = 0;
+		for(int bar=0; bar<6; bar++)
+		{
+			for(int k=0; hp[i].pattern[k] >= 0; k++)
+			{
+				const float at = t0 + (i == 1 ? hp[i].pattern[k] * (beat/500.f) : hp[i].pattern[k] * beat);
+				while(now < (int)at) { ms(1); now++; }
+				golemClock_hit((uint8_t)hp[i].voice, 100);
+				golemClock_hit(5, 80);	// a hat at the same time: not the beat voice
+			}
+			t0 += 4*beat;
+		}
+		while(now < (int)t0) { ms(1); now++; }
+		sprintf(m, "tempo from hits, %s: %.2f BPM", hp[i].what, golemClock_bpm());
+		check(golemClock_source() == GOLEM_TEMPO_HITS && near(golemClock_bpm(), hp[i].bpm, 1.5f), m);
+		ms(6000);
+		check(golemClock_source() == GOLEM_TEMPO_NONE, "tempo from hits stops when the playing stops");
+	}
+	menu_parseGlobalParam(PAR_MIDI_MODE, 0);
+
+	// --- LFO sync ---
+	check(lfo_calcPhaseInc(3.f, 6) == lfo_calcPhaseInc(3.f, 0), "LFO sync without a tempo: free running");
+	menu_parseGlobalParam(PAR_TRIG_GATE_MODE, GOLEM_CV5_CLOCK_24);
+	pulses(120.f, 24, 3000, 0, 4000, 5);
+	const float sr = LFO_SR;
+	const struct { uint8_t sync; float hz; } ls[] = {{6, 2.f}, {7, 3.f}, {8, 4.f}, {9, 6.f}, {10, 8.f}, {3, 0.5f}, {1, 0.125f}};	/* 1/1 = a bar = 0.5 Hz at 120 */
+	for(int i=0;i<7;i++)
+	{
+		const float got = lfo_calcPhaseInc(3.f, ls[i].sync) / 4294967295.f * sr;
+		sprintf(m, "LFO sync setting %d at 120 BPM: %.3f Hz (expect %.3f)", ls[i].sync, got, ls[i].hz);
+		check(near(got, ls[i].hz, ls[i].hz*0.01f), m);
+	}
+	// a synced LFO restarts its cycle on the clock beats
+	setP(PAR_SYNC_LFO1, 8); voiceArray[0].lfo.phase = 0x12345678u;
+	pulses(120.f, 24, 520, 0, 4000, 5);
+	{
+		const uint32_t off = voiceArray[0].lfo.phase - voiceArray[0].lfo.phaseOffset;
+		sprintf(m, "synced LFO locked to the beat (phase %.3f of a cycle)", off / 4294967296.0);
+		const double f = off / 4294967296.0;
+		check(f < 0.05 || f > 0.95, m);
+	}
+	setP(PAR_SYNC_LFO1, 0);
+
+	// --- synced delay ---
+	setP(PAR_FX_TYPE, FX_DELAY); setP(PAR_FX_DELAY_TYPE, 2);
+	check(golemClock_delaySync == 1 && fxBus.delay.delayType == 0, "delay type DlS: synced, normal delay");
+	const struct { uint8_t knob; float beats; const char* name; } dn[] = {{85, 0.5f, "1/8"}, {120, 1.f, "1/4"}, {40, 0.25f, "16"}, {100, 0.75f, "8d"}};
+	for(int i=0;i<4;i++)
+	{
+		setP(PAR_FX_P1, dn[i].knob);
+		runFx(600);
+		const uint32_t mask = FX_BUFFER_SIZE;
+		const uint32_t off = (fxBus.delay.write - 1 - fxBus.delay.oldRead) & mask;
+		const float expect = 0.5f * REAL_FS * dn[i].beats;	/* 500 ms beat */
+		/* the clock is read in 1 ms steps: allow 0.2 % */
+		const float got = (float)off;
+		sprintf(m, "synced delay %s (%s) at 120 BPM: %.0f samples (expect %.0f, max %d)", dn[i].name, golemClock_delayNoteName(dn[i].knob), got, expect, FX_BUFFER_SIZE);
+		const float exp2 = expect > FX_BUFFER_SIZE - 64 ? expect/2 : expect;
+		check(near(got, exp2, exp2*0.002f) && !strncmp(golemClock_delayNoteName(dn[i].knob), dn[i].name, 3), m);
+	}
+	setP(PAR_FX_DELAY_TYPE, 3);
+	runFx(600);
+	{
+		const uint32_t off = (fxBus.delay.write - 1 - fxBus.delay.oldRead) & (FX_BUFFER_SIZE>>1);
+		sprintf(m, "synced ping pong 8d fits half the buffer: %u samples", off);
+		check(near((float)off, 0.5f*REAL_FS*0.375f, 20.f), m);
+	}
+	setP(PAR_FX_DELAY_TYPE, 0);
+	golemClock_process();
+	check(golemClock_delaySync == 0, "delay type Del: not synced");
+	ms(2500);
+	menu_parseGlobalParam(PAR_TRIG_GATE_MODE, GOLEM_CV5_CV);
+
+	// --- screensaver ---
+	loop(50);
+	check(activeParameters[PAR_SCREENSAVER_ON_OFF] == GOLEM_SAVER_ALL && activeParameters[PAR_QUANTISATION] == 0, "screensaver defaults: all scenes, 2 minutes");
+	screensaver_timer = 0; loopSaver(100);
+	check(!screensaver_Active && !oledGraphic, "screensaver: not before the timeout");
+	menu_parseGlobalParam(PAR_QUANTISATION, 3);	// 10 s
+	activeParameters[PAR_QUANTISATION] = 3; activeParameters[PAR_SCREENSAVER_ON_OFF] = GOLEM_SAVER_GOLEM;
+	char textBefore[2][17]; memcpy(textBefore, lcdBuf, sizeof textBefore);
+	loopSaver(5200);	// 10.4 s
+	int lit = 0; for(int r=0;r<2;r++) for(int x=0;x<100;x++) lit += __builtin_popcount(oledGdram[r][x]);
+	sprintf(m, "screensaver after 10 s: graphic mode, %d bytes sent, %d pixels lit", oledBytes, lit);
+	check(screensaver_Active && oledGraphic && lit > 20, m);
+	check(!memcmp(textBefore, lcdBuf, sizeof textBefore), "screensaver: no text written while it runs");
+	// play: kick 4/4 at 120 for 4 s, the frames keep coming
+	const int before = oledBytes;
+	for(int b=0;b<8;b++) { hitNow(0, 120); loopSaver(250); }
+	sprintf(m, "screensaver follows the beat: %.1f BPM, %d more bytes", golemClock_bpm(), oledBytes - before);
+	check(near(golemClock_bpm(), 120.f, 2.f) && oledBytes - before > 500, m);
+	// wake: a knob turn ends it and the menu comes back
+	memset(lcdBuf, ' ', sizeof lcdBuf);
+	turn(1); turn(-1); loop(100);
+	check(!screensaver_Active && !oledGraphic, "screensaver: the encoder wakes it, text mode again");
+	check(memcmp(lcdBuf[0], "                ", 16) != 0, "screensaver: the menu is drawn again after waking");
+	// off
+	activeParameters[PAR_SCREENSAVER_ON_OFF] = GOLEM_SAVER_OFF; screensaver_timer = 0; loopSaver(5200);
+	check(!screensaver_Active && !oledGraphic, "screensaver off: never starts");
+	// every setting renders
+	activeParameters[PAR_SCREENSAVER_ON_OFF] = GOLEM_SAVER_ALL;
+	for(int st=GOLEM_SAVER_ALL; st<GOLEM_SAVER_NUM; st++)
+	{
+		activeParameters[PAR_SCREENSAVER_ON_OFF] = (uint8_t)st; screensaver_timer = 0;
+		loopSaver(5100);
+		for(int b=0;b<8;b++) { hitNow(0, 120); hitNow(3, 100); loopSaver(250); }
+		lit = 0; for(int r=0;r<2;r++) for(int x=0;x<100;x++) lit += __builtin_popcount(oledGdram[r][x]);
+		sprintf(m, "screensaver setting %d draws (%d pixels lit)", st, lit);
+		check(screensaver_Active && oledGraphic && lit > 10, m);
+		turn(1); turn(-1); loop(20);
+	}
+	activeParameters[PAR_SCREENSAVER_ON_OFF] = GOLEM_SAVER_ALL; activeParameters[PAR_QUANTISATION] = 0;
+	return failures;
+}
+
 int main(int argc, char** argv)
 {
 	const char* mode = argc > 1 ? argv[1] : "load";
 	if(!strcmp(mode, "load")) testLoad(argc > 2 ? argv[2] : "../../../kits/proj20");
 	else if(!strcmp(mode, "mix")) testMix(argc > 2 ? argv[2] : "../../../kits/proj20");
+	else if(!strcmp(mode, "clock")) testClock(argc > 2 ? argv[2] : "../../../kits/proj20");
 	else if(!strcmp(mode, "samples")) testSamples(argv[2], argc > 3 ? argv[3] : "../../../kits/proj20");
 	else { printf("unknown test %s\n", mode); return 2; }
 	printf(failures ? "%d failed\n" : "all passed\n", failures);

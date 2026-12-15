@@ -51,6 +51,7 @@ add_library(lxr_ui OBJECT
     Src/menu/Cc2Text.c
     Src/menu/menu.c
     Src/menu/screensaver.c
+    Src/menu/golemScreen.c
 )
 
 # Kit/project storage on the SD card.
@@ -106,6 +107,7 @@ add_library(lxr_engine OBJECT
     Src/Soundengine/FIFO.c
     Src/Soundengine/FxBus.c
     Src/Soundengine/GolemParams.c
+    Src/Soundengine/GolemClock.c
     Src/Soundengine/ModMatrix_Processor.c
     Src/Soundengine/Soundengine.c
     Src/Soundengine/TriggerProcessor.c

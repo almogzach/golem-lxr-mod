@@ -11,7 +11,9 @@ It starts again from the stock v1.51 firmware (not from Golem 1) and adds:
 3. an FX send on every voice, and the reverb switched on in the FX rack;
 4. user samples from the SD card, with a folder per voice and start/length per voice;
 5. a set of new, clean and acoustic sounding kits;
-6. a desktop renderer to hear kits and test the engine on a computer.
+6. an animated screensaver that follows the beat, and CV5 as a clock input (tempo for the
+   screensaver, LFO sync and delay times in note values);
+7. a desktop renderer to hear kits and test the engine on a computer.
 
 Golem 1 features (second FX bus, split hats with shared settings, randomizer, per-voice morph)
 are not in Golem 2.
@@ -237,7 +239,65 @@ Morphing blends voice 7, the FX sends, sample start/length and hat velocity pitc
 parameters. The choke and the voice 7 output, like the other outputs, always come from the
 loaded kit.
 
-## 6. Desktop renderer
+## 6. Screensaver, CV5 clock and tempo
+
+### Screensaver
+
+When no knob, button or the encoder is touched for a while, the display switches to the OLED's
+graphic mode (100 x 16 pixels) and shows an animation. Any knob, button or the encoder brings the
+menu back. Triggers do not wake it (same as stock).
+
+Global settings page (hold shift and press Load/Save):
+
+| Short | Setting | Values |
+|---|---|---|
+| `ssv` | Screensaver | `off`, `all` (the scenes in turn, default), `glm` golem, `mtr` beat meter, `rol` drum roll |
+| `tim` | Screensaver time | `2m` (default), `5m`, `10m`, `10s`, `30s`, `1m` |
+| `bt` | Beat voice | `1`-`7`: the voice whose hits give the tempo when there is no clock (default 1) |
+| `cv5` | CV5 mode | `cv` (stock, default), `1pq`, `4pq`, `24p`: clock with 1, 4 or 24 pulses per quarter note |
+
+Scenes:
+
+- **Golem**: a small stone creature walks one step per beat between the kit name and the tempo.
+  Kick: it squashes and a shock wave runs along the ground. Snare/clap: arms up and sparks.
+  Tom/perc (voice 3): a note floats up. Cymbal: stars. Closed hat: it blinks. Open hat: a spark.
+  The top right shows the tempo and the beat in the bar.
+- **Beat meter**: the level of the 7 voices as bars from the middle, with falling peak marks; the
+  gaps flash on the beat.
+- **Drum roll**: the last bar as a 16-step grid, one lane per voice (kick at the bottom), with a
+  playhead. Needs a tempo; without one the golem is shown.
+- **Resting**: after 4 s without a hit, the golem lies on its back next to the kit name (big
+  letters), knee up, breathing, with Z's. They swap sides every minute so the OLED does not burn in.
+  The next hit wakes it (`!`).
+
+With `all`, the scene changes every 16 beats (every 20 s without a tempo).
+
+The animation is sent column by column, only what changed, while the audio keeps running. The
+graphic mode commands (`0x1F` graphic, `0x40|row`, `0x80|column`, `0x17` back to text) are those
+of the WS0010 controller in the Winstar OLEDs; they are **not tested on the module yet**.
+`tools/golem-render/screen` renders the scenes to GIFs on a PC (`make && python3 gif.py`).
+
+### CV5 as a clock
+
+With `cv5` set to `1pq`, `4pq` or `24p`, CV5 takes a clock (any pulse that swings at least about
+1/10 of the input range; the threshold follows the signal). CV5 is then no longer a mod matrix
+source. The clock stops counting 2 s after the last pulse. Without a clock, the tempo comes from
+the hits of the beat voice (80-160 BPM, folded into that range), and stops about 4 beats after the
+last hit.
+
+The tempo is used by:
+
+- the screensaver;
+- **LFO sync**: each LFO has a `snc` setting again (mod page of the voice, second page), with the
+  stock values `off`, `4/1` ... `1/32` (`1/1` = one cycle per bar). With a tempo the LFO runs at that
+  rate, and with a CV5 clock it also starts its cycles on the beat. Without a tempo it runs free
+  at its rate knob;
+- **delay in note values**: delay types `DlS` and `PpS` are the delay and ping pong with a synced
+  time. The time knob then picks `32`, `16t`, `16`, `16d`, `8t`, `1/8`, `8d`, `1/4` (shown in the
+  menu). A time longer than the delay memory (0.74 s, ping pong 0.37 s) is halved. Without a tempo
+  the knob sets the time as usual.
+
+## 7. Desktop renderer
 
 `tools/golem-render` builds the real sound engine for a PC (Linux or macOS, `cc` and `make`) and
 renders a kit to a WAV file:
@@ -268,6 +328,10 @@ sample loader and sound engine together (`make -C tools/golem-render/uitest`, th
 - `./uitest samples SAMPLES KITS`: per-voice sample lists, the waveform knob range of every voice
   (and back to the samples after a built-in wave), and every sample voice of every kit sounds.
   `UITEST_NOFLASH=1` and `UITEST_FLASHFAIL=1` run it as if the flash could not be used.
+- `./uitest clock [KITS]`: CV5 clock at 1/4/24 ppq and other tempos, clock stop, a CV that is not
+  a clock, tempo from the beat voice (4/4, syncopated, snare on 2 and 4), LFO sync rates and the
+  beat lock, synced delay and ping pong times, and the screensaver (timeout, graphic mode, follows
+  the beat, wakes on the encoder, off, every scene) with the OLED's graphic memory emulated.
 
 `tools/golem-render/cpu` builds the engine for the Cortex-M7 with the firmware's flags and runs it
 in QEMU (`qemu-system-arm` from xPack) to count instructions per audio block: `make -C tools/golem-render/cpu run`.
@@ -293,4 +357,5 @@ Parameters above 255 are sent inside the firmware as a third CC page (status `0x
 Everything above was built and tested in the desktop renderer, which runs the same engine code.
 These still need a check on the module: the new menu pages and their texts, loading samples from
 a real SD card (speed and memory), the first flash copy on your chip (the start-up screen now
-says whether it worked), and the real CPU load with the reverb (estimated above).
+says whether it worked), and the real CPU load with the reverb (estimated above), and the screensaver's graphic mode on
+the OLED and a clock on CV5 (very short pulses, under about 2 ms, may be missed).
