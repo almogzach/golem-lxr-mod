@@ -48,8 +48,14 @@ typedef uint8_t GolemFrame[2][GOLEM_SCREEN_W];
 void golemScreen_hit(uint8_t voice, uint8_t vel);
 /** the screensaver starts */
 void golemScreen_start(uint32_t nowMs);
-/** draw the frame for time nowMs with the given setting (GOLEM_SAVER_*); returns the scene drawn */
+/** draw the frame for time nowMs with the given setting (GOLEM_SAVER_*); returns the scene drawn.
+ *  The first GOLEM_INTRO_MS after golemScreen_start: a flying saucer beams the alien down */
 uint8_t golemScreen_render(uint32_t nowMs, uint8_t setting, GolemFrame fb);
+/** the end: the saucer beams the alien up. t = ms since the end began; returns 0 when done */
+uint8_t golemScreen_renderOutro(uint32_t t, GolemFrame fb);
+
+#define GOLEM_INTRO_MS 1800
+#define GOLEM_OUTRO_MS 700
 
 /** OLED driver: switch to graphic mode and keep sending frames. Call every main loop pass while
  *  the screensaver runs; returns 0 while it is busy with the display. */

@@ -41,12 +41,12 @@ int main(int argc, char** argv)
 {
 	const char* what = argc > 1 ? argv[1] : "golem";
 	uint8_t setting = GOLEM_SAVER_GOLEM;
-	uint32_t fromMs = 1000, toMs = 9000;
+	uint32_t fromMs = 40, toMs = 9000;
 	uint32_t silentFrom = 0xffffffff, silentTo = 0;
 	if(!strcmp(what, "meter")) setting = GOLEM_SAVER_METER;
 	else if(!strcmp(what, "roll")) setting = GOLEM_SAVER_ROLL;
-	else if(!strcmp(what, "idle")) { fromMs = 2000; toMs = 15000; silentFrom = 3000; silentTo = 13000; }
-	else if(!strcmp(what, "all")) { setting = GOLEM_SAVER_ALL; fromMs = 1000; toMs = 26000; }
+	else if(!strcmp(what, "idle")) { fromMs = 40; toMs = 13000; silentFrom = 0; silentTo = 11000; }
+	else if(!strcmp(what, "all")) { setting = GOLEM_SAVER_ALL; toMs = 27000; }
 
 	GolemFrame fb;
 	const uint32_t stepMs = 125;	// 16ths at 120 BPM
@@ -76,5 +76,16 @@ int main(int argc, char** argv)
 			}
 		}
 	}
+	// the end: the saucer beams the alien up (a knob was touched)
+	if(setting != GOLEM_SAVER_METER && setting != GOLEM_SAVER_ROLL)
+		for(uint32_t t=0; t<GOLEM_OUTRO_MS + 200; t+=40)
+		{
+			if(!golemScreen_renderOutro(t, fb)) memset(fb, 0, sizeof fb);
+			uint8_t out[GOLEM_SCREEN_H][GOLEM_SCREEN_W];
+			for(int y=0;y<GOLEM_SCREEN_H;y++)
+				for(int x=0;x<GOLEM_SCREEN_W;x++)
+					out[y][x] = (fb[y >> 3][x] >> (y & 7)) & 1;
+			fwrite(out, 1, sizeof out, stdout);
+		}
 	return 0;
 }

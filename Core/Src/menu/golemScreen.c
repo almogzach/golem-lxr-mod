@@ -133,49 +133,50 @@ static void line(GolemFrame fb, int x0, int y0, int x1, int y1)
 static const char* const golemStand[13] = {
 	"...###...",
 	"..#####..",
-	"..#.#.#..",
+	".#######.",
+	"#...#...#",
+	"##..#..##",
+	".#######.",
 	"..#####..",
 	"...###...",
-	".#######.",
-	"#.#####.#",
-	"#.#####.#",
-	"#..###..#",
+	"....#....",
 	"..#####..",
+	".#.###.#.",
+	"...#.#...",
 	"..##.##..",
-	"..#...#..",
-	".##...##.",
 };
 static const char* const golemArmsUp[13] = {
-	"#..###..#",
-	"#.#####.#",
-	"#.#.#.#.#",
-	"#.#####.#",
-	".#.###.#.",
-	"..#####..",
-	"..#####..",
-	"..#####..",
 	"...###...",
 	"..#####..",
+	".#######.",
+	"#...#...#",
+	"##..#..##",
+	".#######.",
+	"#.#####.#",
+	"#..###..#",
+	".#..#..#.",
+	"..#####..",
+	"...###...",
+	"...#.#...",
 	"..##.##..",
-	"..#...#..",
-	".##...##.",
 };
 static const char* const golemStep[13] = {
 	"...###...",
 	"..#####..",
-	"..#.#.#..",
+	".#######.",
+	"#...#...#",
+	"##..#..##",
+	".#######.",
 	"..#####..",
 	"...###...",
-	".#######.",
-	"#.#####.#",
-	"#.#####.#",
-	"#..###..#",
+	"....#....",
 	"..#####..",
-	"..##.##..",
-	"..#...#..",
+	".#.###.#.",
+	"...#..#..",
 	"..##..##.",
 };
-static const char* const eyesClosed = "..#####..";
+/** blink: the big eyes (rows 3 and 4) closed to slits */
+static const char* const eyesClosed[2] = {"#########", "#.##.##.#"};
 
 //===================================================================================
 // state
@@ -204,6 +205,10 @@ static float peaks[7];
 static uint8_t rollGrid[16];		// bit per voice
 static uint8_t rollLastStep = 0xff;
 static uint16_t rng = 0x1234;
+static uint32_t introStart;
+static uint8_t introOn;
+static int alienX = 45;		// where the alien stands for the saucer (golem x, or the middle of the resting alien)
+static char lastKit[9];
 
 static uint8_t rnd(void) { rng = (uint16_t)(rng * 75u + 74u); return (uint8_t)(rng >> 8); }
 
@@ -238,6 +243,8 @@ void golemScreen_start(uint32_t nowMs)
 	wasIdle = 1;
 	rollLastStep = 0xff;
 	memset(rollGrid, 0, sizeof rollGrid);
+	introStart = nowMs;
+	introOn = 1;
 }
 
 //===================================================================================
@@ -417,8 +424,7 @@ static void sceneGolem(GolemFrame fb, uint32_t now, char* kit)
 	}
 	if(now < blinkUntil && body != golemArmsUp)
 	{
-		const char* const lid[1] = {eyesClosed};
-		sprite(fb, lid, 9, 1, x, y + 2, flip, 1);
+		sprite(fb, eyesClosed, 9, 2, x, y + 3, flip, 1);
 	}
 	if(now < wakeUntil) text(fb, "!", x + 10, y - 1, 1, 0);
 }
@@ -435,20 +441,21 @@ static void sceneIdle(GolemFrame fb, uint32_t now, char* kit)
 	const int gx = left ? W - 22 : 2;
 	const int breath = ((now / 1100u) & 1);
 	for(int x=0;x<W;x++) if((x & 3) == 0) px(fb, x, 15, 1);
-	rect(fb, gx + 6, 10, 8, 5, 1);				// body
-	px(fb, gx + 6, 10, 0); px(fb, gx + 13, 10, 0);
-	if(breath) rect(fb, gx + 8, 9, 4, 1, 1);	// the belly rises
-	px(fb, gx + 14, 12, 1); px(fb, gx + 14, 13, 1);	// neck
-	rect(fb, gx + 15, 9, 5, 6, 1);				// head
-	px(fb, gx + 15, 9, 0); px(fb, gx + 19, 9, 0);
-	px(fb, gx + 17, 11, 0); px(fb, gx + 18, 11, 0);	// closed eye
+	rect(fb, gx + 5, 12, 8, 3, 1);				// thin body
+	px(fb, gx + 5, 12, 0); px(fb, gx + 12, 12, 0);
+	if(breath) rect(fb, gx + 7, 11, 4, 1, 1);	// the belly rises
 	rect(fb, gx + 1, 13, 5, 2, 1);				// straight leg
-	line(fb, gx + 6, 12, gx + 3, 8);			// bent leg: thigh up to the knee
-	line(fb, gx + 7, 12, gx + 4, 8);
-	line(fb, gx + 3, 8, gx + 1, 12);			// shin down to the foot
-	rect(fb, gx + 0, 12, 2, 1, 1);
-	line(fb, gx + 13, 10, gx + 14, 6);			// arm: elbow up, the hand behind the head
-	line(fb, gx + 14, 6, gx + 17, 8);
+	line(fb, gx + 6, 13, gx + 3, 9);			// bent leg: thigh up to the knee
+	line(fb, gx + 3, 9, gx + 1, 12);			// shin down to the foot
+	px(fb, gx + 0, 12, 1);
+	px(fb, gx + 13, 13, 1);						// neck
+	// the long alien head lying on the ground: narrow chin at the neck, big dome to the right
+	rect(fb, gx + 14, 12, 1, 3, 1);
+	rect(fb, gx + 15, 11, 1, 4, 1);
+	rect(fb, gx + 16, 10, 4, 5, 1);
+	rect(fb, gx + 20, 10, 1, 4, 1);
+	rect(fb, gx + 21, 11, 1, 2, 1);
+	px(fb, gx + 16, 11, 0); px(fb, gx + 17, 11, 0); px(fb, gx + 18, 12, 0);	// the big eye, closed
 
 	// Z Z Z
 	if((int32_t)(now - nextZ) >= 0)
@@ -508,6 +515,97 @@ static void sceneRoll(GolemFrame fb, uint32_t now)
 	for(int y=0;y<H;y++) pxXor(fb, hx, y);
 }
 
+//===================================================================================
+// the flying saucer: beams the alien down when the screensaver starts, and up at the end
+//===================================================================================
+static const char* const saucer[4] = {
+	"....###....",
+	"..#######..",
+	"###########",
+	"..#######..",
+};
+static void drawSaucer(GolemFrame fb, int cx, int y, uint32_t now)
+{
+	sprite(fb, saucer, 11, 4, cx - 5, y, 0, 1);
+	// running lights on the rim
+	const int k = (int)((now / 80u) % 3u);
+	for(int i=0;i<11;i++) if((i % 3) == k) px(fb, cx - 5 + i, y + 2, 0);
+}
+/** a cone of moving dots from the saucer down to the ground */
+static void drawBeam(GolemFrame fb, int cx, int yTop, uint32_t now)
+{
+	const int scroll = (int)((now / 60u) & 1u);
+	for(int y=yTop; y<H-1; y++)
+	{
+		const int w = 2 + (y - yTop) / 2;
+		if(((y + scroll) & 1) == 0) { px(fb, cx - w, y, 1); px(fb, cx + w, y, 1); }
+	}
+}
+static float lerpf(float a, float b, float t) { return a + (b - a) * (t < 0 ? 0 : (t > 1 ? 1 : t)); }
+/** the alien standing at x, y, every other pixel only while it is being beamed */
+static void drawBeamedAlien(GolemFrame fb, int x, int y, uint32_t now, int shimmer)
+{
+	GolemFrame tmp; memset(tmp, 0, sizeof tmp);
+	sprite(tmp, golemStand, 9, 13, x, y, 0, 0);
+	for(int r=0;r<2;r++) for(int c=0;c<W;c++)
+	{
+		uint8_t b = tmp[r][c];
+		if(shimmer) b &= (uint8_t)(((c + (now / 50u)) & 1u) ? 0x55 : 0xAA);
+		fb[r][c] |= b;
+	}
+}
+static void drawGround(GolemFrame fb) { for(int x=0;x<W;x++) if((x & 3) == 0) px(fb, x, 15, 1); }
+
+/** the start: the saucer flies in, beams the alien down, flies off */
+static void sceneIntro(GolemFrame fb, uint32_t now, uint32_t t, const char* kit)
+{
+	drawGround(fb);
+	text(fb, kit, 0, 0, 1, 0);
+	const int cx = alienX + 4;
+	if(t < 500)
+	{
+		drawSaucer(fb, (int)lerpf((float)(W + 8), (float)cx, t / 500.f), 0, now);
+	}
+	else if(t < 1400)
+	{
+		drawSaucer(fb, cx, 0, now);
+		drawBeam(fb, cx, 4, now);
+		const float k = (t - 500) / 900.f;
+		drawBeamedAlien(fb, alienX, (int)lerpf(-9.f, 2.f, k * 1.25f), now, k < 0.85f);
+	}
+	else
+	{
+		const float k = (t - 1400) / 400.f;
+		drawSaucer(fb, (int)lerpf((float)cx, (float)(W + 8), k), (int)lerpf(0.f, -4.f, k), now);
+		drawBeamedAlien(fb, alienX, 2, now, 0);
+	}
+}
+
+uint8_t golemScreen_renderOutro(uint32_t t, GolemFrame fb)
+{
+	memset(fb, 0, sizeof(GolemFrame));
+	const uint32_t now = lastMs + t;
+	drawGround(fb);
+	text(fb, lastKit, 0, 0, 1, 0);
+	const int cx = alienX + 4;
+	if(t < 150)
+	{
+		drawSaucer(fb, cx, (int)lerpf(-4.f, 0.f, t / 150.f), now);
+		drawBeamedAlien(fb, alienX, 2, now, 0);
+	}
+	else if(t < 550)
+	{
+		drawSaucer(fb, cx, 0, now);
+		drawBeam(fb, cx, 4, now);
+		drawBeamedAlien(fb, alienX, (int)lerpf(2.f, -12.f, (t - 150) / 400.f), now, 1);
+	}
+	else
+	{
+		drawSaucer(fb, (int)lerpf((float)cx, (float)(W + 8), (t - 550) / 150.f), 0, now);
+	}
+	return t < GOLEM_OUTRO_MS;
+}
+
 uint8_t golemScreen_render(uint32_t now, uint8_t setting, GolemFrame fb)
 {
 	memset(fb, 0, sizeof(GolemFrame));
@@ -542,6 +640,23 @@ uint8_t golemScreen_render(uint32_t now, uint8_t setting, GolemFrame fb)
 		else rotScene = (uint8_t)(((now - sceneStartMs) / ROTATE_MS) % 2);	// no drum roll without a tempo
 		scene = rotScene;
 		break;
+	}
+
+	// where the alien is, for the saucer
+	alienX = (scene == GOLEM_SCENE_IDLE) ? ((((now / 60000u) & 1u) == 0) ? W - 22 + 6 : 2 + 6) : (int)golemX;
+	memcpy(lastKit, kit, sizeof lastKit);
+
+	if(introOn)
+	{
+		const uint32_t t = now - introStart;
+		if(t < GOLEM_INTRO_MS)
+		{
+			evTail = evHead;	// hits wait until it has landed
+			updateParticles(dt);
+			sceneIntro(fb, now, t, kit);
+			return GOLEM_SCENE_GOLEM;
+		}
+		introOn = 0;
 	}
 
 	handleEvents(now, (uint8_t)scene);
@@ -610,6 +725,7 @@ static uint8_t txPump(uint32_t budgetUs)
 	return 1;
 }
 
+static void sendFrame(void);
 uint8_t golemScreen_service(uint8_t setting)
 {
 	if(!txPump(600)) return 0;
@@ -627,8 +743,13 @@ uint8_t golemScreen_service(uint8_t setting)
 	nextFrameMs = now + 33;	// about 30 frames per second
 
 	golemScreen_render(now, setting, frame);
+	sendFrame();
+	return 1;
+}
 
-	// send only the changed columns of each row
+/** queue the changed columns of each row of frame */
+static void sendFrame(void)
+{
 	for(uint8_t r=0; r<2; r++)
 	{
 		int x0 = 0, x1 = W - 1;
@@ -643,7 +764,6 @@ uint8_t golemScreen_service(uint8_t setting)
 		for(int x=x0; x<=x1; x++) { txAdd(frame[r][x], 0); shown[r][x] = frame[r][x]; }
 	}
 	fullRefresh = 0;
-	return 1;
 }
 
 uint8_t golemScreen_leave(void)
@@ -652,6 +772,18 @@ uint8_t golemScreen_leave(void)
 	while(!txPump(2000)) {}
 	if(inGraphic)
 	{
+		// the saucer beams the alien up (GOLEM_OUTRO_MS), then back to the menu
+		// timed with the cycle counter: this runs from the main loop, outside the menu's timing
+		const uint32_t perMs = HAL_RCC_GetHCLKFreq() / 1000u;
+		const uint32_t c0 = DWT->CYCCNT;
+		uint32_t t;
+		while((t = (DWT->CYCCNT - c0) / perMs) < GOLEM_OUTRO_MS)
+		{
+			golemScreen_renderOutro(t, frame);
+			sendFrame();
+			while(!txPump(2000)) {}
+			while((DWT->CYCCNT - c0) / perMs < t + 30u) soundengine_process();
+		}
 		txAdd(OLED_MODE_TEXT, 1);
 		txAdd(OLED_HOME, 1);	// cursor home, no display shift
 		inGraphic = 0;

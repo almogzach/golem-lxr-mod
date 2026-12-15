@@ -251,22 +251,24 @@ Global settings page (hold shift and press Load/Save):
 
 | Short | Setting | Values |
 |---|---|---|
-| `ssv` | Screensaver | `off`, `all` (the scenes in turn, default), `glm` golem, `mtr` beat meter, `rol` drum roll |
+| `ssv` | Screensaver | `off`, `all` (the scenes in turn, default), `glm` alien, `mtr` beat meter, `rol` drum roll |
 | `tim` | Screensaver time | `2m` (default), `5m`, `10m`, `10s`, `30s`, `1m` |
 | `bt` | Beat voice | `1`-`7`: the voice whose hits give the tempo when there is no clock (default 1) |
 | `cv5` | CV5 mode | `cv` (stock, default), `1pq`, `4pq`, `24p`: clock with 1, 4 or 24 pulses per quarter note |
 
 Scenes:
 
-- **Golem**: a small stone creature walks one step per beat between the kit name and the tempo.
-  Kick: it squashes and a shock wave runs along the ground. Snare/clap: arms up and sparks.
+- **Start and end**: a flying saucer beams the alien down when the screensaver starts, and beams
+  it up again (0.7 s) when a knob or button ends it.
+- **Alien** (`glm`): a little alien with a long head and big eyes walks one step per beat between
+  the kit name and the tempo. Kick: it squashes and a shock wave runs along the ground. Snare/clap: arms up and sparks.
   Tom/perc (voice 3): a note floats up. Cymbal: stars. Closed hat: it blinks. Open hat: a spark.
   The top right shows the tempo and the beat in the bar.
 - **Beat meter**: the level of the 7 voices as bars from the middle, with falling peak marks; the
   gaps flash on the beat.
 - **Drum roll**: the last bar as a 16-step grid, one lane per voice (kick at the bottom), with a
-  playhead. Needs a tempo; without one the golem is shown.
-- **Resting**: after 4 s without a hit, the golem lies on its back next to the kit name (big
+  playhead. Needs a tempo; without one the alien is shown.
+- **Resting**: after 4 s without a hit, the alien lies on its back next to the kit name (big
   letters), knee up, breathing, with Z's. They swap sides every minute so the OLED does not burn in.
   The next hit wakes it (`!`).
 
