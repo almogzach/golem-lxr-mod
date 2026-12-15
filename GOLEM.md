@@ -263,7 +263,9 @@ Scenes:
 - **Alien** (`glm`): a little alien with a long head and big eyes walks one step per beat between
   the kit name and the tempo. Kick: it squashes and a shock wave runs along the ground. Snare/clap: arms up and sparks.
   Tom/perc (voice 3): a note floats up. Cymbal: stars. Closed hat: it blinks. Open hat: a spark.
-  The top right shows the tempo and the beat in the bar.
+  The top right shows the tempo and the beat in the bar. The kit name (without its slot number)
+  is written in alien letters that decode into real ones for a moment when the alien lands and on
+  a snare (at most every few seconds).
 - **Beat meter**: the level of the 7 voices as bars from the middle, with falling peak marks; the
   gaps flash on the beat.
 - **Drum roll**: the last bar as a 16-step grid, one lane per voice (kick at the bottom), with a

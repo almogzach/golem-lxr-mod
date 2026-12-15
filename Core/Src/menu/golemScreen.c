@@ -31,7 +31,7 @@
 #define ROTATE_BEATS 16
 /** the golem walks between these x positions */
 #define GOLEM_X_MIN 33
-#define GOLEM_X_MAX 74
+#define GOLEM_X_MAX 71
 
 //===================================================================================
 // drawing
@@ -111,7 +111,91 @@ static int text(GolemFrame fb, const char* s, int x, int y, int scale, int opaqu
 	}
 	return x - x0 - scale;
 }
-static int textWidth(const char* s, int scale) { int n = (int)strlen(s); return n ? n*4*scale - scale : 0; }
+
+// --- 5x7 font for the kit name and the tempo: 5 columns, bit 0 = top ---
+static const uint8_t font5x7[][5] =
+{
+	{0x3E,0x51,0x49,0x45,0x3E},{0x00,0x42,0x7F,0x40,0x00},{0x42,0x61,0x51,0x49,0x46},{0x21,0x41,0x45,0x4B,0x31},	// 0-3
+	{0x18,0x14,0x12,0x7F,0x10},{0x27,0x45,0x45,0x45,0x39},{0x3C,0x4A,0x49,0x49,0x30},{0x01,0x71,0x09,0x05,0x03},	// 4-7
+	{0x36,0x49,0x49,0x49,0x36},{0x06,0x49,0x49,0x29,0x1E},													// 8-9
+	{0x7E,0x11,0x11,0x11,0x7E},{0x7F,0x49,0x49,0x49,0x36},{0x3E,0x41,0x41,0x41,0x22},{0x7F,0x41,0x41,0x22,0x1C},	// A-D
+	{0x7F,0x49,0x49,0x49,0x41},{0x7F,0x09,0x09,0x09,0x01},{0x3E,0x41,0x49,0x49,0x7A},{0x7F,0x08,0x08,0x08,0x7F},	// E-H
+	{0x00,0x41,0x7F,0x41,0x00},{0x20,0x40,0x41,0x3F,0x01},{0x7F,0x08,0x14,0x22,0x41},{0x7F,0x40,0x40,0x40,0x40},	// I-L
+	{0x7F,0x02,0x0C,0x02,0x7F},{0x7F,0x04,0x08,0x10,0x7F},{0x3E,0x41,0x41,0x41,0x3E},{0x7F,0x09,0x09,0x09,0x06},	// M-P
+	{0x3E,0x41,0x51,0x21,0x5E},{0x7F,0x09,0x19,0x29,0x46},{0x46,0x49,0x49,0x49,0x31},{0x01,0x01,0x7F,0x01,0x01},	// Q-T
+	{0x3F,0x40,0x40,0x40,0x3F},{0x1F,0x20,0x40,0x20,0x1F},{0x3F,0x40,0x38,0x40,0x3F},{0x63,0x14,0x08,0x14,0x63},	// U-X
+	{0x07,0x08,0x70,0x08,0x07},{0x61,0x51,0x49,0x45,0x43},													// Y-Z
+	{0x08,0x08,0x08,0x08,0x08},{0x00,0x60,0x60,0x00,0x00},{0x00,0x00,0x5F,0x00,0x00},{0x20,0x10,0x08,0x04,0x02},	// - . ! /
+	{0x00,0x00,0x00,0x00,0x00},																				// space
+};
+/** one 5x7 glyph (columns) at x, y, scale 1 or 2 */
+static void glyph5x7(GolemFrame fb, const uint8_t* g, int x, int y, int scale)
+{
+	for(int c=0;c<5;c++)
+		for(int r=0;r<7;r++)
+			if((g[c] >> r) & 1)
+				for(int sy=0;sy<scale;sy++) for(int sx=0;sx<scale;sx++) px(fb, x + c*scale + sx, y + r*scale + sy, 1);
+}
+/** made-up alien letter for character ch (variant v): mirror-symmetric strokes */
+static void alienGlyph(uint8_t g[5], char ch, uint8_t v)
+{
+	uint16_t h = (uint16_t)((uint8_t)ch * 251u + v * 97u + 17u);
+	for(int c=0;c<3;c++)
+	{
+		h = (uint16_t)(h * 75u + 74u);
+		uint8_t col = (uint8_t)((h >> 7) & 0x7F);
+		if(c == 2) col |= 0x41;			// a spine: top and bottom in the middle
+		if(c == 0) col &= 0x3E;			// rounder outer edge
+		g[c] = col; g[4-c] = col;
+	}
+}
+static int text5Width(const char* s, int scale) { int n = (int)strlen(s); return n ? n*6*scale - scale : 0; }
+static void text5(GolemFrame fb, const char* s, int x, int y, int scale)
+{
+	for(; *s; s++, x += 6*scale) glyph5x7(fb, font5x7[fontIndex(*s)], x, y, scale);
+}
+
+// --- the kit name in alien letters, decoded into real ones for a while on the snare ---
+#define DECODE_STEP_MS 70		// one letter after the other
+#define DECODE_SCRAMBLE_MS 140	// scrambling before a letter settles
+#define DECODE_HOLD_MS 1500		// the real name stays this long
+#define DECODE_REST_MS 3000		// alien letters at least this long before the next decode
+static uint32_t decodeStart, decodeEnd;
+static uint8_t decodeOn;
+static void decodeTrigger(uint32_t now, int n)
+{
+	(void)n;
+	if(decodeOn || (decodeEnd && (now - decodeEnd) < DECODE_REST_MS)) return;
+	decodeOn = 1;
+	decodeStart = now;
+}
+/** 0 alien, 1 scrambling, 2 real */
+static int decodeState(uint32_t now, int i, int n)
+{
+	if(!decodeOn) return 0;
+	const uint32_t t = now - decodeStart;
+	const uint32_t in = (uint32_t)(i * DECODE_STEP_MS);
+	const uint32_t out = (uint32_t)(n * DECODE_STEP_MS + DECODE_SCRAMBLE_MS + DECODE_HOLD_MS + (n - 1 - i) * DECODE_STEP_MS);
+	if(t < in) return 0;
+	if(t < in + DECODE_SCRAMBLE_MS) return 1;
+	if(t < out) return 2;
+	if(t < out + DECODE_SCRAMBLE_MS) return 1;
+	return 0;
+}
+static void drawName(GolemFrame fb, const char* s, int x, int y, uint32_t now)
+{
+	const int n = (int)strlen(s);
+	if(decodeOn && (now - decodeStart) > (uint32_t)(2*n*DECODE_STEP_MS + 2*DECODE_SCRAMBLE_MS + DECODE_HOLD_MS)) { decodeOn = 0; decodeEnd = now ? now : 1; }
+	for(int i=0;i<n;i++, x += 6)
+	{
+		const int st = decodeState(now, i, n);
+		if(s[i] == ' ' && st != 1) continue;
+		uint8_t g[5];
+		if(st == 2) { memcpy(g, font5x7[fontIndex(s[i])], 5); }
+		else { alienGlyph(g, s[i], (uint8_t)(st == 1 ? (now / 35u) : 0)); }
+		glyph5x7(fb, g, x, y, 1);
+	}
+}
 static void line(GolemFrame fb, int x0, int y0, int x1, int y1)
 {
 	const int dx = x1 > x0 ? x1 - x0 : x0 - x1, sx = x0 < x1 ? 1 : -1;
@@ -277,7 +361,8 @@ static void handleEvents(uint32_t now, uint8_t scene)
 		case 2:				// tom / perc: a note floats up
 			spawn(P_NOTE, hx + (rnd() & 7) - 3, 4, (golemDir ? 0.4f : -0.4f) * s, -0.9f * s, 700);
 			break;
-		case 3:				// snare / clap: arms up, sparks from the hands
+		case 3:				// snare / clap: arms up, sparks from the hands, the kit name decodes
+			decodeTrigger(now, (int)strlen(lastKit));
 			armsUpUntil = now + 160;
 			for(int i=0;i<5;i++)
 			{
@@ -355,15 +440,15 @@ static void drawTempo(GolemFrame fb)
 		if(n >= 100) { b[0] = (char)('0' + n/100); b[1] = (char)('0' + (n/10)%10); b[2] = (char)('0' + n%10); b[3] = 0; }
 		else { b[0] = (char)('0' + n/10); b[1] = (char)('0' + n%10); b[2] = 0; }
 	}
-	text(fb, b, W - textWidth(b, 1), 0, 1, 0);
+	text5(fb, b, W - text5Width(b, 1), 0, 1);
 	if(bpm > 0)
 	{
 		const int beat = (int)floorf(beatPos) & 3;
 		for(int i=0;i<4;i++)
 		{
-			const int x = W - 11 + i*3;
-			px(fb, x, 7, 1);
-			if(i == beat) { px(fb, x+1, 7, 1); px(fb, x, 6, 1); px(fb, x+1, 6, 1); }
+			const int x = W - 14 + i*4;
+			px(fb, x, 10, 1);
+			if(i == beat) { px(fb, x+1, 10, 1); px(fb, x, 9, 1); px(fb, x+1, 9, 1); }
 		}
 	}
 }
@@ -380,8 +465,9 @@ static void sceneGolem(GolemFrame fb, uint32_t now, char* kit)
 			stepFrame ^= 1;
 			golemX += golemDir * 3;
 			// walk between the kit name (top left) and the tempo (top right)
+			const int xMin = text5Width(kit, 1) + 3 > GOLEM_X_MIN ? text5Width(kit, 1) + 3 : GOLEM_X_MIN;
 			if(golemX > GOLEM_X_MAX) { golemX = (float)GOLEM_X_MAX; golemDir = -1; }
-			if(golemX < GOLEM_X_MIN) { golemX = GOLEM_X_MIN; golemDir = 1; }
+			if(golemX < xMin) { golemX = (float)xMin; golemDir = 1; }
 		}
 	}
 
@@ -399,7 +485,7 @@ static void sceneGolem(GolemFrame fb, uint32_t now, char* kit)
 	}
 
 	// kit name top left, tempo top right
-	text(fb, kit, 0, 0, 1, 0);
+	drawName(fb, kit, 0, 0, now);
 	drawTempo(fb);
 	drawParticles(fb, now);
 
@@ -433,9 +519,10 @@ static void sceneIdle(GolemFrame fb, uint32_t now, char* kit)
 {
 	// swap sides every minute so the OLED does not burn in
 	const int left = ((now / 60000u) & 1) == 0;
-	const int nameW = textWidth(kit, 2);
+	const int scale = text5Width(kit, 2) <= W - 26 ? 2 : 1;
+	const int nameW = text5Width(kit, scale);
 	const int nameX = left ? 2 : W - 2 - nameW;
-	text(fb, kit, nameX, 3, 2, 0);
+	text5(fb, kit, nameX, scale == 2 ? 1 : 5, scale);
 
 	// the golem on its back (head to the right): one knee up, a hand behind the head, breathing
 	const int gx = left ? W - 22 : 2;
@@ -560,7 +647,7 @@ static void drawGround(GolemFrame fb) { for(int x=0;x<W;x++) if((x & 3) == 0) px
 static void sceneIntro(GolemFrame fb, uint32_t now, uint32_t t, const char* kit)
 {
 	drawGround(fb);
-	text(fb, kit, 0, 0, 1, 0);
+	drawName(fb, kit, 0, 0, now);
 	const int cx = alienX + 4;
 	if(t < 500)
 	{
@@ -586,7 +673,7 @@ uint8_t golemScreen_renderOutro(uint32_t t, GolemFrame fb)
 	memset(fb, 0, sizeof(GolemFrame));
 	const uint32_t now = lastMs + t;
 	drawGround(fb);
-	text(fb, lastKit, 0, 0, 1, 0);
+	drawName(fb, lastKit, 0, 0, now);
 	const int cx = alienX + 4;
 	if(t < 150)
 	{
@@ -619,6 +706,12 @@ uint8_t golemScreen_render(uint32_t now, uint8_t setting, GolemFrame fb)
 	char kit[9];
 	golemScreen_kitName(kit);
 	for(int i=7;i>=0 && kit[i]==' ';i--) kit[i] = 0;	// no trailing spaces
+	// no slot number in front ("90-TECHN" -> "TECHN")
+	{
+		int k = 0;
+		while(kit[k] >= '0' && kit[k] <= '9') k++;
+		if(k > 0 && (kit[k] == '-' || kit[k] == ' ' || kit[k] == '_') && kit[k+1]) memmove(kit, kit + k + 1, strlen(kit + k + 1) + 1);
+	}
 
 	// idle: nothing played for a while
 	const uint32_t lastHit = golemClock_lastHitMs();
@@ -657,6 +750,7 @@ uint8_t golemScreen_render(uint32_t now, uint8_t setting, GolemFrame fb)
 			return GOLEM_SCENE_GOLEM;
 		}
 		introOn = 0;
+		decodeTrigger(now, (int)strlen(kit));	// landed: the name decodes once
 	}
 
 	handleEvents(now, (uint8_t)scene);
