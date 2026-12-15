@@ -31,7 +31,7 @@
 #define ROTATE_BEATS 16
 /** the golem walks between these x positions */
 #define GOLEM_X_MIN 33
-#define GOLEM_X_MAX 78
+#define GOLEM_X_MAX 74
 
 //===================================================================================
 // drawing

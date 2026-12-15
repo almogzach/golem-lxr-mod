@@ -18,5 +18,6 @@ for scene in sys.argv[1:] or ['golem', 'idle', 'meter', 'roll', 'all']:
                 c = 2 if raw[base + y*W + x] else 1
                 d.rectangle([pad + x*S, pad + y*S, pad + x*S + S - 2, pad + y*S + S - 2], fill=c)
         frames.append(im)
+    frames = frames[44:] + frames[:44] if len(frames) > 88 else frames   # start on a frame with the alien (some viewers show only the first)
     frames[0].save(os.path.join(out, f'{scene}.gif'), save_all=True, append_images=frames[1:], duration=40, loop=0, optimize=False)
     print(scene, n, 'frames')
