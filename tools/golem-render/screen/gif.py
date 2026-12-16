@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 W, H, S = 100, 16, 6          # screen pixels, scale
 ON, OFF, BG = (255, 214, 90), (34, 28, 12), (10, 10, 12)   # amber OLED look (colour is a guess)
 here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join(here, 'out'); os.makedirs(out, exist_ok=True)
-for scene in sys.argv[1:] or ['golem', 'idle', 'meter', 'roll', 'all']:
+for scene in sys.argv[1:] or ['golem', 'idle', 'meter', 'all']:
     raw = subprocess.run([os.path.join(here, 'preview'), scene], capture_output=True, check=True).stdout
     n = len(raw) // (W*H); frames = []
     pad = 3*S

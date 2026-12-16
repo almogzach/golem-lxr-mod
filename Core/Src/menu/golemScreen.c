@@ -27,8 +27,8 @@
 /** without a tempo, the "all" setting changes scene this often */
 #define ROTATE_MS 20000
 /** with a tempo, the "all" setting changes scene every this many beats (the beat count wraps
- *  every 48 beats, so 16 gives the 3 scenes 16 beats each) */
-#define ROTATE_BEATS 16
+ *  every 48 beats, so 24 gives the 2 scenes 24 beats each) */
+#define ROTATE_BEATS 24
 /** the golem walks between these x positions */
 #define GOLEM_X_MIN 33
 #define GOLEM_X_MAX 71
@@ -219,7 +219,7 @@ static const char* const golemStand[13] = {
 	"..#####..",
 	".#######.",
 	"#...#...#",
-	"##..#..##",
+	"##.###.##",
 	".#######.",
 	"..#####..",
 	"...###...",
@@ -234,7 +234,7 @@ static const char* const golemArmsUp[13] = {
 	"..#####..",
 	".#######.",
 	"#...#...#",
-	"##..#..##",
+	"##.###.##",
 	".#######.",
 	"#.#####.#",
 	"#..###..#",
@@ -249,7 +249,7 @@ static const char* const golemStep[13] = {
 	"..#####..",
 	".#######.",
 	"#...#...#",
-	"##..#..##",
+	"##.###.##",
 	".#######.",
 	"..#####..",
 	"...###...",
@@ -260,7 +260,7 @@ static const char* const golemStep[13] = {
 	"..##..##.",
 };
 /** blink: the big eyes (rows 3 and 4) closed to slits */
-static const char* const eyesClosed[2] = {"#########", "#.##.##.#"};
+static const char* const eyesClosed[2] = {"#########", "#########"};
 
 //===================================================================================
 // state
@@ -286,8 +286,6 @@ static uint32_t nextZ;
 static uint32_t sceneStartMs;
 static uint8_t rotScene;
 static float peaks[7];
-static uint8_t rollGrid[16];		// bit per voice
-static uint8_t rollLastStep = 0xff;
 static uint16_t rng = 0x1234;
 static uint32_t introStart;
 static uint8_t introOn;
@@ -325,8 +323,6 @@ void golemScreen_start(uint32_t nowMs)
 	sceneStartMs = nowMs;
 	idleSince = nowMs;
 	wasIdle = 1;
-	rollLastStep = 0xff;
-	memset(rollGrid, 0, sizeof rollGrid);
 	introStart = nowMs;
 	introOn = 1;
 }
@@ -347,11 +343,6 @@ static void handleEvents(uint32_t now, uint8_t scene)
 		const float s = 0.5f + vel / 254.f;
 		const float hx = golemX + 4.5f;
 
-		if(scene == GOLEM_SCENE_ROLL && tempoMs > 0)
-		{
-			const uint8_t step = (uint8_t)((int)floorf(beatPos * 4.f + 0.5f) & 15);
-			rollGrid[step] |= (uint8_t)(1u << v);
-		}
 		switch(v)
 		{
 		case 0: case 1:		// kick: squash, shock wave along the ground
@@ -542,7 +533,7 @@ static void sceneIdle(GolemFrame fb, uint32_t now, char* kit)
 	rect(fb, gx + 16, 10, 4, 5, 1);
 	rect(fb, gx + 20, 10, 1, 4, 1);
 	rect(fb, gx + 21, 11, 1, 2, 1);
-	px(fb, gx + 16, 11, 0); px(fb, gx + 17, 11, 0); px(fb, gx + 18, 12, 0);	// the big eye, closed
+	px(fb, gx + 17, 11, 0); px(fb, gx + 18, 11, 0); px(fb, gx + 19, 11, 0);	// the big eye, closed
 
 	// Z Z Z
 	if((int32_t)(now - nextZ) >= 0)
@@ -561,45 +552,19 @@ static void sceneMeter(GolemFrame fb, uint32_t now, uint32_t dt)
 		float l = golemScreen_voiceLevel((uint8_t)v);
 		if(l < 0) l = 0;
 		if(l > 1) l = 1;
-		// bars grow from the middle up and down
-		const int h = (int)(sqrtf(l) * 8.f + 0.5f);
+		// equalizer bars from the bottom up, with peak marks that fall slowly
+		const int h = (int)(sqrtf(l) * 15.f + 0.5f);
 		const int x = 1 + v*14;
-		rect(fb, x, 8 - h, 12, 2*h, 1);
-		// peak caps fall slowly
-		peaks[v] -= dt * 0.006f;
+		rect(fb, x, H - 1 - h, 12, h, 1);
+		peaks[v] -= dt * 0.012f;
 		if(h > peaks[v]) peaks[v] = (float)h;
 		const int p = (int)(peaks[v] + 0.5f);
-		if(p > 0) for(int i=0;i<12;i++) { px(fb, x+i, 7 - p, 1); px(fb, x+i, 8 + p, 1); }
-		else for(int i=4;i<8;i++) { px(fb, x+i, 7, 1); px(fb, x+i, 8, 1); }	// a dash when silent
+		if(p > 0) for(int i=0;i<12;i++) px(fb, x+i, H - 2 - p, 1);
+		for(int i=0;i<12;i++) px(fb, x+i, H - 1, 1);	// base line
 	}
-	// beat pulse: the gaps flash on the beat
+	// beat pulse: the gaps in the base line light up on the beat
 	if(tempoMs > 0 && (beatPos - floorf(beatPos)) < 0.12f)
-		for(int v=0; v<6; v++) { px(fb, 14 + v*14, 7, 1); px(fb, 14 + v*14, 8, 1); }
-}
-
-static void sceneRoll(GolemFrame fb, uint32_t now)
-{
-	(void)now;
-	const float stepF = beatPos * 4.f;
-	const uint8_t step = (uint8_t)((int)floorf(stepF) & 15);
-	if(step != rollLastStep)
-	{
-		// the playhead clears the next step one bar later
-		const uint8_t ahead = (uint8_t)((step + 1) & 15);
-		rollGrid[ahead] = 0;
-		rollLastStep = step;
-	}
-	for(int s=0;s<16;s++)
-	{
-		const int x = 2 + s*6;
-		if((s & 3) == 0) px(fb, x + 2, 0, 1);	// beat marks
-		for(int v=0; v<7; v++)
-			if(rollGrid[s] & (1u << v)) rect(fb, x, 1 + (6 - v)*2, 5, 2, 1);	// kick at the bottom
-		px(fb, x + 2, 15, (s & 3) == 0);
-	}
-	// playhead
-	const int hx = 2 + (int)((stepF - floorf(stepF / 16.f) * 16.f) * 6.f);
-	for(int y=0;y<H;y++) pxXor(fb, hx, y);
+		for(int v=0; v<6; v++) { px(fb, 13 + v*14, H - 1, 1); px(fb, 14 + v*14, H - 1, 1); }
 }
 
 //===================================================================================
@@ -727,10 +692,9 @@ uint8_t golemScreen_render(uint32_t now, uint8_t setting, GolemFrame fb)
 	default:
 	case GOLEM_SAVER_GOLEM: scene = GOLEM_SCENE_GOLEM; break;
 	case GOLEM_SAVER_METER: scene = GOLEM_SCENE_METER; break;
-	case GOLEM_SAVER_ROLL:  scene = tempoMs > 0 ? GOLEM_SCENE_ROLL : GOLEM_SCENE_GOLEM; break;
 	case GOLEM_SAVER_ALL:
-		if(tempoMs > 0) rotScene = (uint8_t)(((uint32_t)floorf(beatPos) / ROTATE_BEATS) % 3);
-		else rotScene = (uint8_t)(((now - sceneStartMs) / ROTATE_MS) % 2);	// no drum roll without a tempo
+		if(tempoMs > 0) rotScene = (uint8_t)(((uint32_t)floorf(beatPos) / ROTATE_BEATS) % 2);
+		else rotScene = (uint8_t)(((now - sceneStartMs) / ROTATE_MS) % 2);
 		scene = rotScene;
 		break;
 	}
@@ -760,7 +724,6 @@ uint8_t golemScreen_render(uint32_t now, uint8_t setting, GolemFrame fb)
 	{
 	case GOLEM_SCENE_IDLE:  sceneIdle(fb, now, kit); break;
 	case GOLEM_SCENE_METER: sceneMeter(fb, now, dt); break;
-	case GOLEM_SCENE_ROLL:  sceneRoll(fb, now); break;
 	default:                sceneGolem(fb, now, kit); break;
 	}
 	return scene;
@@ -820,6 +783,14 @@ static uint8_t txPump(uint32_t budgetUs)
 }
 
 static void sendFrame(void);
+/** one command, then wait waitUs (the audio keeps running) */
+static void oledCommand(uint8_t cmd, uint32_t waitUs)
+{
+	txAdd(cmd, 1);
+	while(!txPump(2000)) {}
+	const uint32_t start = DWT->CYCCNT, wait = waitUs * (HAL_RCC_GetHCLKFreq() / 1000000u);
+	while((DWT->CYCCNT - start) < wait) soundengine_process();
+}
 uint8_t golemScreen_service(uint8_t setting)
 {
 	if(!txPump(600)) return 0;
@@ -878,13 +849,21 @@ uint8_t golemScreen_leave(void)
 			while(!txPump(2000)) {}
 			while((DWT->CYCCNT - c0) / perMs < t + 30u) soundengine_process();
 		}
-		txAdd(OLED_MODE_TEXT, 1);
-		txAdd(OLED_HOME, 1);	// cursor home, no display shift
+		// back to character mode with the start-up sequence of lcd_init (lcd.c): after the graphic
+		// mode the OLED showed the characters in the wrong places (blocks of 4 swapped) without it
 		inGraphic = 0;
+		oledCommand(LCD_SET_SHIFT | OLED_POWER_OFF, 0);	// 0x13
+		oledCommand(OLED_MODE_TEXT, 0);					// 0x17: character mode, power on
+		oledCommand(LCD_SET_FUNCTION | LCD_FUNCTION_4BIT | LCD_FUNCTION_2LINE | LCD_FUNCTION_5X7 | LCD_FUNCTION_GERMAN, 0);
+		oledCommand(LCD_SET_DISPLAY | LCD_DISPLAY_OFF | LCD_CURSOR_OFF | LCD_BLINKING_OFF, 0);
+		oledCommand(LCD_CLEAR_DISPLAY, LCD_CLEAR_DISPLAY_MS * 1000u);
+		oledCommand(LCD_SET_ENTRY | LCD_ENTRY_INCREASE | LCD_ENTRY_NOSHIFT, 0);
+		oledCommand(OLED_HOME, LCD_CURSOR_HOME_MS * 1000u);
+		oledCommand(LCD_SET_DISPLAY | LCD_DISPLAY_ON | LCD_CURSOR_OFF | LCD_BLINKING_OFF, 0);
+		// custom character 0 blank again (the menu relies on it, see lcd_init)
+		oledCommand(LCD_SET_CGADR, 0);
+		for(int i=0;i<8;i++) txAdd(0, 0);
 		while(!txPump(2000)) {}
-		// "home" takes up to about 1.5 ms
-		const uint32_t start = DWT->CYCCNT, wait = 2000u * (HAL_RCC_GetHCLKFreq() / 1000000u);
-		while((DWT->CYCCNT - start) < wait) soundengine_process();
 	}
 	return 1;
 }

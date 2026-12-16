@@ -163,12 +163,11 @@ const char delayNames[][4] =
 // GOLEM 2: screensaver scene (global PAR_SCREENSAVER_ON_OFF)
 const char screensaverNames[][4] =
 {
-	{5},
+	{4},
 	{"off"},
 	{"all"},	// rotate the scenes
-	{"glm"},	// the golem
+	{"glm"},	// the alien
 	{"mtr"},	// beat meter
-	{"rol"},	// drum roll
 };
 // GOLEM 2: screensaver time (global PAR_QUANTISATION). 0 = 2 minutes like stock firmware
 const char saverTimeNames[][4] =

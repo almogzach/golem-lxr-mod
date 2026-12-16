@@ -1,7 +1,7 @@
 /*
  * GOLEM 2 screensaver preview: plays a drum pattern into the tempo clock and the animation
  * code and writes the frames (100x16, one byte per pixel, 25 frames per second) to stdout.
- *   ./preview golem|idle|meter|roll|all
+ *   ./preview golem|idle|meter|all
  * SPDX-License-Identifier: GPL-3.0-only
  */
 #include <stdio.h>
@@ -44,7 +44,6 @@ int main(int argc, char** argv)
 	uint32_t fromMs = 40, toMs = 9000;
 	uint32_t silentFrom = 0xffffffff, silentTo = 0;
 	if(!strcmp(what, "meter")) setting = GOLEM_SAVER_METER;
-	else if(!strcmp(what, "roll")) setting = GOLEM_SAVER_ROLL;
 	else if(!strcmp(what, "idle")) { fromMs = 40; toMs = 13000; silentFrom = 0; silentTo = 11000; }
 	else if(!strcmp(what, "all")) { setting = GOLEM_SAVER_ALL; toMs = 27000; }
 
@@ -77,7 +76,7 @@ int main(int argc, char** argv)
 		}
 	}
 	// the end: the saucer beams the alien up (a knob was touched)
-	if(setting != GOLEM_SAVER_METER && setting != GOLEM_SAVER_ROLL)
+	if(setting != GOLEM_SAVER_METER)
 		for(uint32_t t=0; t<GOLEM_OUTRO_MS + 200; t+=40)
 		{
 			if(!golemScreen_renderOutro(t, fb)) memset(fb, 0, sizeof fb);

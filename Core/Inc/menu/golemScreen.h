@@ -3,7 +3,7 @@
  *
  * GOLEM 2 screensaver: animations in the OLED's 100x16 pixel graphic mode that follow the
  * beat. Scenes: the golem (a small stone creature that dances to the hits and chills when
- * nothing plays), a beat meter, and a drum roll. See GOLEM.md.
+ * nothing plays) and a beat meter. See GOLEM.md.
  *
  * Copyright (C) 2012-2026 Erica Synths
  * SPDX-License-Identifier: GPL-3.0-only
@@ -28,7 +28,6 @@ enum
 	GOLEM_SAVER_ALL,		/**< rotate between the scenes */
 	GOLEM_SAVER_GOLEM,
 	GOLEM_SAVER_METER,
-	GOLEM_SAVER_ROLL,
 	GOLEM_SAVER_NUM
 };
 
@@ -37,7 +36,6 @@ enum
 {
 	GOLEM_SCENE_GOLEM,
 	GOLEM_SCENE_METER,
-	GOLEM_SCENE_ROLL,
 	GOLEM_SCENE_IDLE,		/**< nothing plays: the golem chills next to the kit name */
 };
 

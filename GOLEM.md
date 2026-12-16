@@ -251,7 +251,7 @@ Global settings page (hold shift and press Load/Save):
 
 | Short | Setting | Values |
 |---|---|---|
-| `ssv` | Screensaver | `off`, `all` (the scenes in turn, default), `glm` alien, `mtr` beat meter, `rol` drum roll |
+| `ssv` | Screensaver | `off`, `all` (alien and meter in turn, default), `glm` alien, `mtr` beat meter |
 | `tim` | Screensaver time | `2m` (default), `5m`, `10m`, `10s`, `30s`, `1m` |
 | `bt` | Beat voice | `1`-`7`: the voice whose hits give the tempo when there is no clock (default 1) |
 | `cv5` | CV5 mode | `cv` (stock, default), `1pq`, `4pq`, `24p`: clock with 1, 4 or 24 pulses per quarter note |
@@ -259,22 +259,21 @@ Global settings page (hold shift and press Load/Save):
 Scenes:
 
 - **Start and end**: a flying saucer beams the alien down when the screensaver starts, and beams
-  it up again (0.7 s) when a knob or button ends it.
+  it up again (0.7 s) when a knob or button ends it. Leaving the graphic mode runs the display's start-up sequence again, so the menu comes
+  back in the right places.
 - **Alien** (`glm`): a little alien with a long head and big eyes walks one step per beat between
   the kit name and the tempo. Kick: it squashes and a shock wave runs along the ground. Snare/clap: arms up and sparks.
   Tom/perc (voice 3): a note floats up. Cymbal: stars. Closed hat: it blinks. Open hat: a spark.
   The top right shows the tempo and the beat in the bar. The kit name (without its slot number)
   is written in alien letters that decode into real ones for a moment when the alien lands and on
   a snare (at most every few seconds).
-- **Beat meter**: the level of the 7 voices as bars from the middle, with falling peak marks; the
-  gaps flash on the beat.
-- **Drum roll**: the last bar as a 16-step grid, one lane per voice (kick at the bottom), with a
-  playhead. Needs a tempo; without one the alien is shown.
+- **Beat meter**: the level of the 7 voices as equalizer bars from the bottom up, with falling
+  peak marks; the base line flashes on the beat.
 - **Resting**: after 4 s without a hit, the alien lies on its back next to the kit name (big
   letters), knee up, breathing, with Z's. They swap sides every minute so the OLED does not burn in.
   The next hit wakes it (`!`).
 
-With `all`, the scene changes every 16 beats (every 20 s without a tempo).
+With `all`, the scene changes every 24 beats (every 20 s without a tempo).
 
 The animation is sent column by column, only what changed, while the audio keeps running. The
 graphic mode commands (`0x1F` graphic, `0x40|row`, `0x80|column`, `0x17` back to text) are those
