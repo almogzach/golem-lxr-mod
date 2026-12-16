@@ -41,6 +41,8 @@ uint8_t lcd_data_nonBlock(uint8_t d){
 	if(oledGraphic){ if(oledCol < 100) oledGdram[oledRow][oledCol] = d; oledCol++; oledBytes++; return 1; }
 	putc_(d); return 1; }
 uint8_t lcd_turnOn_nonblock(uint8_t a, uint8_t b){ return 1; }
+int oledReinits; /* lcd_reinit: soft reset + set-up, ends in text mode with an empty screen */
+void lcd_reinit(void (*idle)(void)){ oledGraphic = 0; lcd_clear(); oledReinits++; if(idle) idle(); }
 void led_clearAllBlinkLeds(){} void led_clearLeds_1To8(){} void led_pulseLed(uint8_t l){} void led_reset(uint8_t l){}
 void led_setActiveSelectButton(uint8_t b){} void led_setActiveVoice(uint8_t v){} void led_setActiveVoiceLeds(uint8_t p){}
 void led_setActiveVoiceLedsTemp(uint8_t v){} void led_setMode2(uint8_t s){} void led_setValue(uint8_t v, uint8_t l){}

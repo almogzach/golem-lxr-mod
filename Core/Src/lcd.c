@@ -460,6 +460,66 @@ void lcd_showSplash()
 #endif
 }
 ////////////////////////////////////////////////////////////////////////////////
+// GOLEM 2: wait with the cycle counter, idle() keeps the audio running meanwhile
+static void lcd_waitMs( uint32_t ms, void (*idle)(void) )
+{
+	const uint32_t start = DWT->CYCCNT;
+	const uint32_t cycles = ms * (HAL_RCC_GetHCLKFreq() / 1000u);
+	while( (DWT->CYCCNT - start) < cycles )
+	{
+		if(idle) idle();
+	}
+}
+////////////////////////////////////////////////////////////////////////////////
+// GOLEM 2: the soft reset and set-up of lcd_init, after the screensaver's graphic mode.
+// The soft reset brings the 4-bit bus back in step even if a nibble was lost, so the
+// characters can't end up in the wrong places or as wrong signs.
+void lcd_reinit( void (*idle)(void) )
+{
+    lcd_enable();
+    lcd_waitMs( LCD_SOFT_RESET_MS2, idle );
+    lcd_enable();
+    lcd_waitMs( LCD_SOFT_RESET_MS3, idle );
+
+    lcd_out( LCD_SOFT_RESET );
+    lcd_waitMs( LCD_SOFT_RESET_MS1, idle );
+    lcd_enable();
+    lcd_waitMs( LCD_SOFT_RESET_MS2, idle );
+    lcd_enable();
+    lcd_waitMs( LCD_SOFT_RESET_MS3, idle );
+
+    for(int i=0;i<3;i++)
+    {
+        lcd_command(LCD_FUNCTION_8BIT);
+        lcd_waitMs( LCD_SOFT_RESET_MS3, idle );
+    }
+    for(int i=0;i<3;i++)
+    {
+        lcd_out( LCD_SET_FUNCTION | LCD_FUNCTION_4BIT );
+        lcd_waitMs( LCD_SET_4BITMODE_MS, idle );
+    }
+
+    lcd_command(LCD_SET_SHIFT | OLED_POWER_OFF);	//0x13
+    lcd_command(LCD_SET_SHIFT | OLED_POWER_ON);	//0x17: character mode, power on
+    lcd_command( LCD_SET_FUNCTION | LCD_FUNCTION_4BIT | LCD_FUNCTION_2LINE |
+                 LCD_FUNCTION_5X7 | LCD_FUNCTION_GERMAN);
+    lcd_command( LCD_SET_DISPLAY | LCD_DISPLAY_OFF | LCD_CURSOR_OFF | LCD_BLINKING_OFF);
+    lcd_command( LCD_CLEAR_DISPLAY );
+    lcd_waitMs( LCD_CLEAR_DISPLAY_MS, idle );
+    lcd_command( LCD_SET_ENTRY | LCD_ENTRY_INCREASE | LCD_ENTRY_NOSHIFT );
+    lcd_command( LCD_SET_DISPLAY | LCD_DISPLAY_ON | LCD_CURSOR_OFF | LCD_BLINKING_OFF);
+    lcd_command( LCD_CLEAR_DISPLAY );
+    lcd_waitMs( LCD_CLEAR_DISPLAY_MS, idle );
+
+    // custom character 0 blank (see lcd_init)
+    lcd_command( LCD_SET_CGADR | (uint8_t)(0<<3) );
+    for ( uint8_t i=0; i<8; i++ )
+    {
+        lcd_data(0);
+    }
+    lcd_command( LCD_SET_DDADR );
+}
+////////////////////////////////////////////////////////////////////////////////
 // Sendet ein Datenbyte an das LCD
 void lcd_data( uint8_t data )
 {

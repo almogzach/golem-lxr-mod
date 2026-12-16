@@ -571,7 +571,7 @@ static int testMix(const char* kitDir)
 #include "menu/golemScreen.h"
 #include "menu/screensaver.h"
 extern uint16_t golemClock_testCv5;
-extern uint8_t oledGraphic, oledGdram[2][100]; extern int oledBytes; extern char lcdBuf[2][17];
+extern uint8_t oledGraphic, oledGdram[2][100]; extern int oledBytes, oledReinits; extern char lcdBuf[2][17];
 uint32_t lfo_calcPhaseInc(float freq, uint8_t sync);
 static void ms(int n) { for(int i=0;i<n;i++) { host_advance(1); golemClock_tick1ms(); } }
 /* clock pulses on CV5 (lo..hi ADC values), ppq pulses per beat, for durMs */
@@ -749,8 +749,10 @@ static int testClock(const char* kitDir)
 	check(near(golemClock_bpm(), 120.f, 2.f) && oledBytes - before > 500, m);
 	// wake: a knob turn ends it and the menu comes back
 	memset(lcdBuf, ' ', sizeof lcdBuf);
+	const int reinits = oledReinits;
 	turn(1); turn(-1); loop(100);
 	check(!screensaver_Active && !oledGraphic, "screensaver: the encoder wakes it, text mode again");
+	check(oledReinits == reinits + 1, "screensaver: waking resets the OLED (4-bit bus back in step)");
 	check(memcmp(lcdBuf[0], "                ", 16) != 0, "screensaver: the menu is drawn again after waking");
 	// off
 	activeParameters[PAR_SCREENSAVER_ON_OFF] = GOLEM_SAVER_OFF; screensaver_timer = 0; loopSaver(5200);

@@ -849,21 +849,12 @@ uint8_t golemScreen_leave(void)
 			while(!txPump(2000)) {}
 			while((DWT->CYCCNT - c0) / perMs < t + 30u) soundengine_process();
 		}
-		// back to character mode with the start-up sequence of lcd_init (lcd.c): after the graphic
-		// mode the OLED showed the characters in the wrong places (blocks of 4 swapped) without it
+		// back to character mode, then the whole soft reset and set-up of lcd_init (lcd.c).
+		// Without it the OLED showed the characters in the wrong places (blocks of 4 swapped)
+		// or as wrong signs on the menu pages after the screensaver
 		inGraphic = 0;
-		oledCommand(LCD_SET_SHIFT | OLED_POWER_OFF, 0);	// 0x13
-		oledCommand(OLED_MODE_TEXT, 0);					// 0x17: character mode, power on
-		oledCommand(LCD_SET_FUNCTION | LCD_FUNCTION_4BIT | LCD_FUNCTION_2LINE | LCD_FUNCTION_5X7 | LCD_FUNCTION_GERMAN, 0);
-		oledCommand(LCD_SET_DISPLAY | LCD_DISPLAY_OFF | LCD_CURSOR_OFF | LCD_BLINKING_OFF, 0);
-		oledCommand(LCD_CLEAR_DISPLAY, LCD_CLEAR_DISPLAY_MS * 1000u);
-		oledCommand(LCD_SET_ENTRY | LCD_ENTRY_INCREASE | LCD_ENTRY_NOSHIFT, 0);
-		oledCommand(OLED_HOME, LCD_CURSOR_HOME_MS * 1000u);
-		oledCommand(LCD_SET_DISPLAY | LCD_DISPLAY_ON | LCD_CURSOR_OFF | LCD_BLINKING_OFF, 0);
-		// custom character 0 blank again (the menu relies on it, see lcd_init)
-		oledCommand(LCD_SET_CGADR, 0);
-		for(int i=0;i<8;i++) txAdd(0, 0);
-		while(!txPump(2000)) {}
+		oledCommand(OLED_MODE_TEXT, 1000);	// 0x17: character mode, power on
+		lcd_reinit(soundengine_process);
 	}
 	return 1;
 }

@@ -259,8 +259,10 @@ Global settings page (hold shift and press Load/Save):
 Scenes:
 
 - **Start and end**: a flying saucer beams the alien down when the screensaver starts, and beams
-  it up again (0.7 s) when a knob or button ends it. Leaving the graphic mode runs the display's start-up sequence again, so the menu comes
-  back in the right places.
+  it up again (0.7 s) when a knob or button ends it. Leaving the graphic mode runs the display's whole
+  start-up sequence again (`lcd_reinit` in `lcd.c`: the soft reset that brings the 4-bit bus back in step, then
+  the set-up, about 0.6 s with the audio running), so the menu text comes back in the right places and in the
+  right font.
 - **Alien** (`glm`): a little alien with a long head and big eyes walks one step per beat between
   the kit name and the tempo. Kick: it squashes and a shock wave runs along the ground. Snare/clap: arms up and sparks.
   Tom/perc (voice 3): a note floats up. Cymbal: stars. Closed hat: it blinks. Open hat: a spark.
