@@ -221,7 +221,7 @@ static const char* const golemStand[13] = {
 	"#..###..#",
 	"#...#...#",
 	"##..#..##",
-	".##...##.",
+	".#######.",
 	"..#####..",
 	"....#....",
 	"..#####..",
@@ -236,7 +236,7 @@ static const char* const golemArmsUp[13] = {
 	"#..###..#",
 	"#...#...#",
 	"##..#..##",
-	"#.#...#.#",
+	"#.#####.#",
 	"#..###..#",
 	".#..#..#.",
 	"..#####..",
@@ -251,7 +251,7 @@ static const char* const golemStep[13] = {
 	"#..###..#",
 	"#...#...#",
 	"##..#..##",
-	".##...##.",
+	".#######.",
 	"..#####..",
 	"....#....",
 	"..#####..",
@@ -285,7 +285,9 @@ static uint8_t wasIdle = 1;
 static uint32_t nextZ;
 static uint32_t sceneStartMs;
 static uint8_t rotScene;
-static float peaks[7];
+#define METER_COLS 50	// one-pixel columns, one dark pixel apart
+static float peaks[METER_COLS];
+static float meterLevel[7];
 static uint16_t rng = 0x1234;
 static uint32_t introStart;
 static uint8_t introOn;
@@ -425,16 +427,6 @@ static void drawTempo(GolemFrame fb)
 		else { b[0] = (char)('0' + n/10); b[1] = (char)('0' + n%10); b[2] = 0; }
 	}
 	text5(fb, b, W - text5Width(b, 1), 0, 1);
-	if(bpm > 0)
-	{
-		const int beat = (int)floorf(beatPos) & 3;
-		for(int i=0;i<4;i++)
-		{
-			const int x = W - 14 + i*4;
-			px(fb, x, 10, 1);
-			if(i == beat) { px(fb, x+1, 10, 1); px(fb, x, 9, 1); px(fb, x+1, 9, 1); }
-		}
-	}
 }
 
 static void sceneGolem(GolemFrame fb, uint32_t now, char* kit)
@@ -539,25 +531,38 @@ static void sceneIdle(GolemFrame fb, uint32_t now, char* kit)
 
 static void sceneMeter(GolemFrame fb, uint32_t now, uint32_t dt)
 {
-	(void)now;
+	// the 7 voice levels: jump up on a hit, fall back smoothly
 	for(int v=0; v<7; v++)
 	{
 		float l = golemScreen_voiceLevel((uint8_t)v);
 		if(l < 0) l = 0;
 		if(l > 1) l = 1;
-		// equalizer bars from the bottom up, with peak marks that fall slowly
-		const int h = (int)(sqrtf(l) * 15.f + 0.5f);
-		const int x = 1 + v*14;
-		rect(fb, x, H - 1 - h, 12, h, 1);
-		peaks[v] -= dt * 0.012f;
-		if(h > peaks[v]) peaks[v] = (float)h;
-		const int p = (int)(peaks[v] + 0.5f);
-		if(p > 0) for(int i=0;i<12;i++) px(fb, x+i, H - 2 - p, 1);
-		for(int i=0;i<12;i++) px(fb, x+i, H - 1, 1);	// base line
+		l = sqrtf(l);
+		if(l > meterLevel[v]) meterLevel[v] = l;
+		else meterLevel[v] -= (meterLevel[v] - l) * (dt * 0.008f > 1.f ? 1.f : dt * 0.008f);
 	}
-	// beat pulse: the gaps in the base line light up on the beat
-	if(tempoMs > 0 && (beatPos - floorf(beatPos)) < 0.12f)
-		for(int v=0; v<6; v++) { px(fb, 13 + v*14, H - 1, 1); px(fb, 14 + v*14, H - 1, 1); }
+	// a wave runs along the columns, one cycle per beat (slowly when there is no tempo)
+	const float phase = tempoMs > 0 ? beatPos : now * 0.0005f;
+	for(int c=0; c<METER_COLS; c++)
+	{
+		// the voices spread from left (kick) to right (open hat), blended between neighbours
+		const float u = c * 6.f / (METER_COLS - 1);
+		const int v0 = (int)u < 6 ? (int)u : 5;
+		const float f = u - v0;
+		const float l = meterLevel[v0] * (1.f - f) + meterLevel[v0 + 1] * f;
+		const float wave = 0.5f + 0.5f * sinf(6.2831853f * (c / 16.f - phase));
+		const float idle = 0.5f + 0.5f * sinf(6.2831853f * (c / 25.f - phase * 0.5f));
+		int h = (int)(l * (0.55f + 0.45f * wave) * 15.f + idle * 1.5f + 0.5f);
+		if(h < 1) h = 1;
+		if(h > 15) h = 15;
+		const int x = c * 2;
+		for(int y=0; y<h; y++) px(fb, x, H - 1 - y, 1);
+		// peak marks that fall slowly
+		peaks[c] -= dt * 0.012f;
+		if(h > peaks[c]) peaks[c] = (float)h;
+		const int p = (int)(peaks[c] + 0.5f);
+		if(p > h + 1 && p < H) px(fb, x, H - 1 - p, 1);
+	}
 }
 
 //===================================================================================

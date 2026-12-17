@@ -265,14 +265,15 @@ Scenes:
   start-up sequence again (`lcd_reinit` in `lcd.c`: the soft reset that brings the 4-bit bus back in step, then
   the set-up, about 0.6 s with the audio running), so the menu text comes back in the right places and in the
   right font.
-- **Alien** (`glm`): a little alien with an egg-shaped head, big slanted eyes and a small mouth walks
+- **Alien** (`glm`): a little alien with an egg-shaped head, big slanted eyes walks
   one step per beat between the kit name and the tempo. Kick: it squashes and a shock wave runs along the
   ground. Snare/clap: arms up. Tom/perc (voice 3): a small hop. Cymbal: stars. Hats: it blinks.
-  The top right shows the tempo and the beat in the bar. The kit name (without its slot number)
+  The top right shows the tempo. The kit name (without its slot number)
   is written in alien letters that decode into real ones for a moment when the alien lands and on
   a snare (at most every few seconds).
-- **Beat meter**: the level of the 7 voices as equalizer bars from the bottom up, with falling
-  peak marks; the base line flashes on the beat.
+- **Beat meter**: 50 one-pixel columns from the bottom up. The 7 voices spread from left (kick) to
+  right (open hat), and a wave runs along the columns once per beat, so they rise and fall together.
+  Peak marks fall slowly.
 - **Resting**: after 4 s without a hit, the alien lies on its back next to the kit name (big
   letters), knee up, breathing, with Z's. They swap sides every minute so the OLED does not burn in.
   The next hit wakes it (`!`).
