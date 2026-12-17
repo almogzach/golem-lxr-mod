@@ -2844,11 +2844,25 @@ void menu_handleSongMenu(int8_t inc, uint8_t btnClicked)
 }
 #endif
 // given a menu id returns the number of entries
-// GOLEM 2: the waveform list of a voice ends with that voice's user samples
+// GOLEM 2: the waveform list of a voice ends with that voice's user samples.
+// Samples are picked only on the oscillator page's wave: the FM / modulator waves keep the
+// built-in shapes, so there is one place that loads a sample
+static uint8_t golem_isMainOscWave(uint16_t paramNr)
+{
+	switch(paramNr)
+	{
+	case PAR_OSC_WAVE_DRUM1: case PAR_OSC_WAVE_DRUM2: case PAR_OSC_WAVE_DRUM3:
+	case PAR_OSC_WAVE_SNARE: case PAR_WAVE1_CYM: case PAR_WAVE1_HH: case PAR_HH7_WAVE1:
+		return 1;
+	default:
+		return 0;
+	}
+}
 static uint8_t menu_maxEntriesForParam(uint8_t menuId, uint16_t paramNr)
 {
 	if(menuId == MENU_WAVEFORM)
 	{
+		if(!golem_isMainOscWave(paramNr)) return waveformNames[0][0];
 		return (uint8_t)(waveformNames[0][0] + userSamples_getVoiceCount(golem_sampleVoiceForParam(paramNr)));
 	}
 	return getMaxEntriesForMenu(menuId);

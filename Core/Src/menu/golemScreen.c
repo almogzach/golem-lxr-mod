@@ -218,11 +218,11 @@ static const char* const golemStand[13] = {
 	"...###...",
 	"..#####..",
 	".#######.",
+	"#..###..#",
 	"#...#...#",
-	"##.###.##",
-	".#######.",
+	"##..#..##",
+	".##...##.",
 	"..#####..",
-	"...###...",
 	"....#....",
 	"..#####..",
 	".#.###.#.",
@@ -233,10 +233,10 @@ static const char* const golemArmsUp[13] = {
 	"...###...",
 	"..#####..",
 	".#######.",
+	"#..###..#",
 	"#...#...#",
-	"##.###.##",
-	".#######.",
-	"#.#####.#",
+	"##..#..##",
+	"#.#...#.#",
 	"#..###..#",
 	".#..#..#.",
 	"..#####..",
@@ -248,19 +248,19 @@ static const char* const golemStep[13] = {
 	"...###...",
 	"..#####..",
 	".#######.",
+	"#..###..#",
 	"#...#...#",
-	"##.###.##",
-	".#######.",
+	"##..#..##",
+	".##...##.",
 	"..#####..",
-	"...###...",
 	"....#....",
 	"..#####..",
 	".#.###.#.",
 	"...#..#..",
 	"..##..##.",
 };
-/** blink: the big eyes (rows 3 and 4) closed to slits */
-static const char* const eyesClosed[2] = {"#########", "#########"};
+/** blink: the big slanted eyes (rows 3 to 5) closed to slits */
+static const char* const eyesClosed[3] = {"#########", "#..###..#", "#########"};
 
 //===================================================================================
 // state
@@ -340,7 +340,6 @@ static void handleEvents(uint32_t now, uint8_t scene)
 		const uint8_t v = events[evTail].voice;
 		const uint8_t vel = events[evTail].vel;
 		evTail = (uint8_t)((evTail + 1) & 15);
-		const float s = 0.5f + vel / 254.f;
 		const float hx = golemX + 4.5f;
 
 		switch(v)
@@ -349,17 +348,12 @@ static void handleEvents(uint32_t now, uint8_t scene)
 			squashUntil = now + 90;
 			shockStart = now; shockX = hx;
 			break;
-		case 2:				// tom / perc: a note floats up
-			spawn(P_NOTE, hx + (rnd() & 7) - 3, 4, (golemDir ? 0.4f : -0.4f) * s, -0.9f * s, 700);
+		case 2:				// tom / perc: a little hop (squash)
+			squashUntil = now + 60;
 			break;
-		case 3:				// snare / clap: arms up, sparks from the hands, the kit name decodes
+		case 3:				// snare / clap: arms up, the kit name decodes
 			decodeTrigger(now, (int)strlen(lastKit));
 			armsUpUntil = now + 160;
-			for(int i=0;i<5;i++)
-			{
-				const float side = (i & 1) ? 1.f : -1.f;
-				spawn(P_DOT, hx + side*4, 2, side * (0.6f + (rnd() & 15) / 16.f) * s, -(0.8f + (rnd() & 15) / 12.f) * s, 420);
-			}
 			break;
 		case 4:				// cymbal: stars in the sky
 			for(int i=0;i<3;i++) spawn(P_STAR, (float)(rnd() % W), (float)(1 + (rnd() & 7)), 0, 0, (uint16_t)(400 + vel*4));
@@ -367,8 +361,7 @@ static void handleEvents(uint32_t now, uint8_t scene)
 		case 5:				// closed hat: blink
 			blinkUntil = now + 60;
 			break;
-		case 6:				// open hat: a spark from the head
-			spawn(P_DOT, hx, -1, 0.3f * ((rnd() & 1) ? 1 : -1), -0.4f, 300);
+		case 6:				// open hat: a longer blink
 			blinkUntil = now + 120;
 			break;
 		}
@@ -501,7 +494,7 @@ static void sceneGolem(GolemFrame fb, uint32_t now, char* kit)
 	}
 	if(now < blinkUntil && body != golemArmsUp)
 	{
-		sprite(fb, eyesClosed, 9, 2, x, y + 3, flip, 1);
+		sprite(fb, eyesClosed, 9, 3, x, y + 3, flip, 1);
 	}
 	if(now < wakeUntil) text(fb, "!", x + 10, y - 1, 1, 0);
 }

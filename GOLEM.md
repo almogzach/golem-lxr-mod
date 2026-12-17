@@ -167,6 +167,8 @@ per kit and can be morphed between kits.
   how much of the rest plays (127 = up to the end). The last 2 ms fade out, so a shortened sample
   does not click. They apply to every oscillator of that voice that plays a sample.
 - FM is not applied to samples.
+- Samples are picked only with the oscillator page's wave. The wave on the `fm` page (the modulator)
+  offers the 6 built-in shapes only. A kit saved earlier with a sample there still plays it.
 
 ## 5. New kits: "ORGANIC" (project 20)
 
@@ -263,9 +265,9 @@ Scenes:
   start-up sequence again (`lcd_reinit` in `lcd.c`: the soft reset that brings the 4-bit bus back in step, then
   the set-up, about 0.6 s with the audio running), so the menu text comes back in the right places and in the
   right font.
-- **Alien** (`glm`): a little alien with a long head and big eyes walks one step per beat between
-  the kit name and the tempo. Kick: it squashes and a shock wave runs along the ground. Snare/clap: arms up and sparks.
-  Tom/perc (voice 3): a note floats up. Cymbal: stars. Closed hat: it blinks. Open hat: a spark.
+- **Alien** (`glm`): a little alien with an egg-shaped head, big slanted eyes and a small mouth walks
+  one step per beat between the kit name and the tempo. Kick: it squashes and a shock wave runs along the
+  ground. Snare/clap: arms up. Tom/perc (voice 3): a small hop. Cymbal: stars. Hats: it blinks.
   The top right shows the tempo and the beat in the bar. The kit name (without its slot number)
   is written in alien letters that decode into real ones for a moment when the alien lands and on
   a snare (at most every few seconds).
