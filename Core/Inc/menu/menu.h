@@ -28,10 +28,6 @@
 //-----------------------------------------------------------------
 //#define NUM_PAGES 12		
 #define NUM_SUB_PAGES 8	// a maximum of 8 subpages 
-// MODIFIED: FX page subpage that shows FX bus B (bus A uses subpage = its FX type, 0..5)
-#define FX_BUS_B_SUBPAGE 6
-// MODIFIED: FX page subpage with the parameter randomizer
-#define RANDOM_SUBPAGE 7
 #define MASK_PARAMETER 0x07
 
 #define MASK_PAGE 0xf8
@@ -281,22 +277,15 @@ enum NamesEnum
 	TEXT_1VOCT,
 	TEXT_CV_SAVE,
 	TEXT_MORPH_TARGET,
+	TEXT_CHOKE,			// GOLEM 2: open hat choke on/off
+	TEXT_FX_SEND,		// GOLEM 2: FX send amount
+	TEXT_SMP_START,		// GOLEM 2: user sample start
+	TEXT_SMP_LEN,		// GOLEM 2: user sample length
+	TEXT_VEL_PITCH,		// GOLEM 2: hat pitch follows velocity
+	TEXT_SAVER_TIME,	// GOLEM 2: screensaver time
+	TEXT_BEAT_VOICE,	// GOLEM 2: voice that gives the tempo
+	TEXT_CV5_MODE,		// GOLEM 2: CV5 as CV or clock
 
-	// MODIFIED: FX bus B page labels
-	TEXT_FXB_TYPE,
-	TEXT_FXB_ROUTING,
-	TEXT_FXB_DRY_WET,
-	TEXT_FXB_RATIO,
-	TEXT_FXB_P1,
-	TEXT_FXB_P2,
-	TEXT_FXB_P3,
-	TEXT_FXB_P4,
-	TEXT_HH7_CHOKE,		// MODIFIED: voice 7 choke on/off
-	TEXT_RND_AMOUNT,	// MODIFIED: randomizer
-	TEXT_RND_TARGET,
-	TEXT_RND_GO,
-	TEXT_RND_UNDO,
-	TEXT_MORPH_VOICE,	// MODIFIED: morph voice select
 
 	NUM_NAMES
 };
@@ -410,11 +399,14 @@ enum shortNamesEnum
 	SHORT_1VOCT,
 	SHORT_CV,
 	SHORT_MORPH_TARGET,
-	SHORT_CHOKE,		// MODIFIED: voice 7 choke
-	SHORT_RND_TARGET,	// MODIFIED: randomizer
-	SHORT_RND_GO,
-	SHORT_RND_UNDO,
-	SHORT_MORPH_VOICE,	// MODIFIED: morph voice select
+	SHORT_CHOKE,		// GOLEM 2
+	SHORT_FX_SEND,		// GOLEM 2
+	SHORT_SMP_START,	// GOLEM 2
+	SHORT_SMP_LEN,		// GOLEM 2
+	SHORT_VEL_PITCH,	// GOLEM 2
+	SHORT_SAVER_TIME,	// GOLEM 2
+	SHORT_BEAT_VOICE,	// GOLEM 2
+	SHORT_CV5_MODE,		// GOLEM 2
 
 	
 };
@@ -451,9 +443,7 @@ enum catNamesEnum
 	CAT_MIDI,
 	CAT_CLOCK,
 	CAT_FX,
-	CAT_MOD,
-	CAT_FXB,	// MODIFIED: FX bus B
-	CAT_RND		// MODIFIED: randomizer
+	CAT_MOD
 };
 //-----------------------------------------------------------------
 // these must correspond with longNames in MenuText.h
@@ -551,11 +541,14 @@ enum longNamesEnum
 	LONG_1VOCT,
 	LONG_CV,
 	LONG_MORPH_TARGET,
-	LONG_CHOKE,		// MODIFIED: voice 7 choke
-	LONG_RND_TARGET,	// MODIFIED: randomizer
-	LONG_RND_GO,
-	LONG_RND_UNDO,
-	LONG_MORPH_VOICE	// MODIFIED: morph voice select
+	LONG_CHOKE,			// GOLEM 2
+	LONG_FX_SEND,		// GOLEM 2
+	LONG_SMP_START,		// GOLEM 2
+	LONG_SMP_LEN,		// GOLEM 2
+	LONG_VEL_PITCH,		// GOLEM 2
+	LONG_SAVER_TIME,	// GOLEM 2
+	LONG_BEAT_VOICE,	// GOLEM 2
+	LONG_CV5_MODE		// GOLEM 2
 	
 };
 
@@ -690,8 +683,6 @@ void menu_showSdError(uint8_t res);
 //-----------------------------------------------------------------
 /** forces a complete repaint of the display*/
 void menu_repaintAll();
-// MODIFIED: number of entries of a menu (used by the parameter randomizer)
-uint8_t menu_getMaxEntriesForMenu(uint8_t menuId);
 //-----------------------------------------------------------------
 void menu_debugPrint(char* c);
 //-----------------------------------------------------------------

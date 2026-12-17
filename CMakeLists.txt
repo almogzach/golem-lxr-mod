@@ -20,8 +20,8 @@ if(NOT CMAKE_TOOLCHAIN_FILE)
 endif()
 
 project(LXR_V2_STM32F765_Eurorack
-    VERSION 1.51.3 # Golem: MODIFIED (FX bus B, separate hats, randomizer, per-voice morph) - not official Erica Synths firmware
-    DESCRIPTION "Golem (LXR firmware mod): unofficial custom firmware for the Erica Synths LXR V2 Eurorack drum module"
+    VERSION 2.0
+    DESCRIPTION "LXR V2 Eurorack drum module firmware"
     LANGUAGES C ASM
 )
 

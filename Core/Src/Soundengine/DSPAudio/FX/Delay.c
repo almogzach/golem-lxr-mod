@@ -402,6 +402,33 @@ void Delay_setDelayTime(Delay* d, float t)
 
 }
 
+// GOLEM 2: like Delay_setDelayTime, but the time is given in samples (tempo synced delay)
+uint8_t Delay_setDelaySamples(Delay* d, float samples)
+{
+	if(d->interpValue > 0)
+	{
+		return 0;	// a crossfade is running; the caller tries again on the next main loop pass
+	}
+	const float maxSamples = (d->delayType == DELAY_NORMAL ? FX_BUFFER_SIZE : (FX_BUFFER_SIZE>>1)) - 2;
+	if(samples > maxSamples) samples = maxSamples;
+	if(samples < 1) samples = 1;
+	const uint32_t offItg = (uint32_t)samples;
+	d->fracReadNew = samples - offItg;
+	d->newRead = (d->write-1-offItg);
+	if(d->delayType == DELAY_NORMAL)
+	{
+		d->newRead = d->newRead & (FX_BUFFER_SIZE);
+	}
+	else
+	{
+		d->newRead = d->newRead & (FX_BUFFER_SIZE>>1);
+	}
+	d->timePending = 0;
+	d->interpValue = 1.f;
+	d->interpStep = 1.0f / (REAL_FS * 0.01f);
+	return 1;
+}
+
 void Delay_setFeedback(Delay* d, float fb)
 {
 	d->feedback = fb;

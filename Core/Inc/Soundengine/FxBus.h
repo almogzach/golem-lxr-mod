@@ -23,7 +23,7 @@
 #include "Soundengine/DSPAudio/FX/Delay.h"
 #include "Soundengine/DSPAudio/FX/Reverb.h"
 
-#define USE_REVERB 0
+#define USE_REVERB 1
 
 enum FxTypeEnum
 {
@@ -68,6 +68,9 @@ void FxBus_setParameter(uint8_t idx, float value);
 void FxBus_updateParameter();
 //to prevent NaN pollution from delay
 void FxBus_prepareFxChange();
+// GOLEM 2: remove the dry part of the send signal from the FX output, so sends are heard
+// through the effect only. The FX dry/wet then works as the return level of the sends.
+void FxBus_removeSendDry(const int16_t *sendBuffer, int16_t* outL,int16_t* outR,int16_t* outL2, int16_t* outR2, uint32_t size);
 
 
 #endif /* INC_SOUNDENGINE_FXBUS_H_ */

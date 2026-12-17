@@ -45,10 +45,10 @@
 #define MENU_CV_SRC			26
 #define MENU_CV_SAVE		27
 #define MENU_AUDIO_OUT_FX	28
-#define MENU_FXB			29	// MODIFIED: FX bus B types
-#define MENU_RND_TARGET		30	// MODIFIED: randomizer target
-#define MENU_RND_ACT		31	// MODIFIED: randomizer go / undo
-#define MENU_MORPH_VOICE	32	// MODIFIED: morph voice select
+#define MENU_SCREENSAVER	29	// GOLEM 2
+#define MENU_SAVER_TIME		30	// GOLEM 2
+#define MENU_BEAT_VOICE		31	// GOLEM 2
+#define MENU_CV5_MODE		32	// GOLEM 2
 
 //-----------------------------------------------------------------
 // Shared texts. Reduce mem usage by pooling common text
@@ -152,10 +152,48 @@ const char reverbNames[][4] =
 //-----------------------------------------------------------------
 const char delayNames[][4] =
 {
-	{2},		//number of entries
+	{4},		//number of entries
 	{"Del"},
 	{"Pp"},
+	{"DlS"},	// GOLEM 2: delay time synced to the tempo (note values)
+	{"PpS"},	// GOLEM 2: ping pong synced to the tempo
 
+};
+//-----------------------------------------------------------------
+// GOLEM 2: screensaver scene (global PAR_SCREENSAVER_ON_OFF)
+const char screensaverNames[][4] =
+{
+	{4},
+	{"off"},
+	{"all"},	// rotate the scenes
+	{"glm"},	// the alien
+	{"mtr"},	// beat meter
+};
+// GOLEM 2: screensaver time (global PAR_QUANTISATION). 0 = 2 minutes like stock firmware
+const char saverTimeNames[][4] =
+{
+	{6},
+	{"2m"},
+	{"5m"},
+	{"10m"},
+	{"10s"},
+	{"30s"},
+	{"1m"},
+};
+// GOLEM 2: voice that sets the tempo when there is no clock (global PAR_MIDI_MODE)
+const char beatVoiceNames[][4] =
+{
+	{7},
+	{"1"},{"2"},{"3"},{"4"},{"5"},{"6"},{"7"},
+};
+// GOLEM 2: CV5 jack use (global PAR_TRIG_GATE_MODE): CV or clock at 1/4/24 pulses per quarter note
+const char cv5ModeNames[][4] =
+{
+	{4},
+	{"cv"},
+	{"1pq"},
+	{"4pq"},
+	{"24p"},
 };
 //-----------------------------------------------------------------
 const char ratioNames[][4] =
@@ -171,57 +209,13 @@ const char ratioNames[][4] =
 //-----------------------------------------------------------------
 const char fxNames[][4] =
 {
-	{5},		//number of entries
+	{6},		//number of entries
 	{"off"},
 	{"drv"},
 	{"rng"},
 	{"cmp"},
 	{"del"},
-	//{"rev"}
-};
-//-----------------------------------------------------------------
-// MODIFIED: randomizer target (voice 1-7 or whole kit)
-const char rndTargetNames[][4] =
-{
-	{8},		//number of entries
-	{"v1"},
-	{"v2"},
-	{"v3"},
-	{"v4"},
-	{"v5"},
-	{"v6"},
-	{"v7"},
-	{"kit"},
-};
-// MODIFIED: which voice the morph knob affects
-const char morphVoiceNames[][4] =
-{
-	{8},		//number of entries
-	{"all"},
-	{"v1"},
-	{"v2"},
-	{"v3"},
-	{"v4"},
-	{"v5"},
-	{"v6"},
-	{"v7"},
-};
-// MODIFIED: randomizer action. Turning the knob to "go!" runs it, then it returns to "---"
-const char rndActNames[][4] =
-{
-	{2},		//number of entries
-	{"---"},
-	{"go!"},
-};
-//-----------------------------------------------------------------
-// MODIFIED: FX bus B types (no delay: the delay memory belongs to bus A)
-const char fxbNames[][4] =
-{
-	{4},		//number of entries
-	{"off"},
-	{"drv"},
-	{"rng"},
-	{"cmp"},
+	{"rev"},	// GOLEM 2: reverb enabled
 };
 //-----------------------------------------------------------------
 const char distNames[][4] =
@@ -409,7 +403,7 @@ const char outputNamesFx[][7]  =
 //-----------------------------------------------------------------
 const char outputNames[][7]  =
 {
-	{8},		//number of entries
+	{7},		//number of entries
 	{"St1"}	,	//Stereo Out DAC 1
 	{"St2"}	,	//Stereo Out DAC 2
 	{"L1"}	,	//Mono Out Left DAC 1
@@ -417,7 +411,6 @@ const char outputNames[][7]  =
 	{"L2"}	,	//Mono Out Left DAC 2
 	{"R2"}	,	//Mono Out Right DAC 2
 	{"FX"}	,	//to FX Bus
-	{"FXB"}	,	//MODIFIED: to FX Bus B
 };
 //-----------------------------------------------------------------
 const char filterTypes[][8]  =
@@ -572,11 +565,14 @@ const char shortNames[][4]  =
 	{"v/o"},
 	{"cv"},
 	{"mtg"},
-	{"chk"},	// MODIFIED: voice 7 choke
-	{"tgt"},	// MODIFIED: randomizer target
-	{"rnd"},	// MODIFIED: randomize
-	{"und"},	// MODIFIED: undo randomize
-	{"mvc"},	// MODIFIED: morph voice
+	{"chk"},	// GOLEM 2: choke
+	{"snd"},	// GOLEM 2: FX send
+	{"sta"},	// GOLEM 2: sample start
+	{"len"},	// GOLEM 2: sample length
+	{"vpt"},	// GOLEM 2: hat velocity to pitch
+	{"tim"},	// GOLEM 2: screensaver time
+	{"bt"},		// GOLEM 2: beat voice
+	{"cv5"},	// GOLEM 2: CV5 mode
 
 };
 //-----------------------------------------------------------------
@@ -614,8 +610,6 @@ const char catNames[][16] =
 	{"Clock"},
 	{"Fx"},
 	{"Mod"},
-	{"Fx B"},	// MODIFIED: FX bus B
-	{"Random"},	// MODIFIED: randomizer
 };
 //-----------------------------------------------------------------
 // these must correspond to longNamesEnum
@@ -714,11 +708,14 @@ const char longNames[][16] =
 	{"1V/Oct"},
 	{"CV Save"},
 	{"MrphTrgt"},
-	{"Choke"},	// MODIFIED: voice 7 choke
-	{"Target"},	// MODIFIED: randomizer
-	{"Randomze"},
-	{"Undo"},
-	{"MrphVoce"},	// MODIFIED: morph voice
+	{"HH Choke"},	// GOLEM 2
+	{"FX Send"},	// GOLEM 2
+	{"SmpStart"},	// GOLEM 2
+	{"SmpLen"},	// GOLEM 2
+	{"VelPitch"},	// GOLEM 2
+	{"SaverTim"},	// GOLEM 2
+	{"BeatVoic"},	// GOLEM 2
+	{"CV5 Mode"},	// GOLEM 2
 };
 
 

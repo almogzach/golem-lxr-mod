@@ -8,12 +8,14 @@
  */
 
 #include "main.h"
+#include "Soundengine/DSPAudio/UserSamples.h"	// GOLEM 2
 #include "fatfs.h"
 
 #include "lcd.h"
 #include "menu/menu.h"
 #include "IO/DIO.h"
 #include "menu/screensaver.h"
+#include "Soundengine/GolemClock.h"
 #include "ledHandler.h"
 #include "buttonHandler.h"
 #include "encoder.h"
@@ -26,7 +28,7 @@
 
 // The CMake build passes FIRMWARE_VERSION from project(VERSION); this is the fallback.
 #ifndef FIRMWARE_VERSION
-#define FIRMWARE_VERSION "1.51.3"
+#define FIRMWARE_VERSION "1.51"
 #endif
 //#define f_unmount(path) f_mount(0, path, 0)
 
@@ -60,6 +62,16 @@ static void init_rng(void);
 static void init_tim14(void);
 static void init_tim2(void);
 static void init_sdmmc1(void);
+
+// GOLEM 2: shown while user samples are copied into flash
+static void main_sampleCopyProgress(uint8_t percent)
+{
+	char text[17];
+	lcd_setcursor(0,2);
+	sprintf(text, "Flash copy %3d%%", percent);
+	text[16] = 0;
+	lcd_string(text);
+}
 
 void sd_formatRoutine()
 {
@@ -238,7 +250,7 @@ int main(void)
 
 	//print boot up message
 lcd_clear();
-// MODIFIED firmware "Golem": the start-up screen marks it as modified, as required by NOTICE.md
+// GOLEM 2: modified firmware, the start-up screen marks it as modified (required by NOTICE.md)
 lcd_string("GOLEM v");
 lcd_string(FIRMWARE_VERSION);
 //goto 2nd line
@@ -326,6 +338,28 @@ adc_checkPots();
 
 //-----------------------
 
+// GOLEM 2: load user samples from /SAMPLES before the kits that use them.
+// After the files on the card changed they are copied into flash first, which takes a while.
+if(sd_card_ok)
+{
+	lcd_clear();
+	lcd_home();
+	lcd_string("Loading samples");
+	const uint8_t numFiles = userSamples_loadFromSd(main_sampleCopyProgress);
+	const uint8_t numLoaded = userSamples_getCount();
+	menu_setNumSamples(numFiles);
+	// how many files play, of how many found, and where they are kept
+	static const char* const storage[] = {"", "flash", "RAM only", "flash err"};
+	const uint8_t where = userSamples_getStorage();
+	char text[24];
+	snprintf(text, sizeof(text), "%d/%d %s          ", numLoaded, numFiles, where < 4 ? storage[where] : "");
+	text[16] = 0;
+	lcd_setcursor(0,2);
+	lcd_string(text);
+	// leave a problem on the screen a little longer
+	if(numFiles) HAL_Delay((numLoaded < numFiles || where != USER_SAMPLES_FLASH) ? 2500 : 700);
+}
+
 sprintf(currentFolder, "/proj00");
 if(sd_card_ok)
 {
@@ -402,6 +436,7 @@ if(sd_card_ok)
 	preset_loadLastUsedPresetNrFromSD(&lastUsedPreset);
 	preset_loadDrumsetRam(lastUsedPreset,0, 1);
 	menu_selectedPresetNr[SAVE_TYPE_KIT] = lastUsedPreset;
+	menu_loadedPresetNr[CURRENT_KIT] = lastUsedPreset;	// GOLEM 2: the load page marks the loaded kit
 }
 else
 {
@@ -488,6 +523,7 @@ voiceControl_start();
 	  adc_checkPots();
 	  soundengine_process();
 	//  menu_tick();
+	  golemClock_process();	// GOLEM 2: tempo -> LFO sync, synced delay
 	  screensaver_check();
 	  soundengine_process();
 	//  menu_tick();

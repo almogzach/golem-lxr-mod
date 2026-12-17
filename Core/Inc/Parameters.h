@@ -395,22 +395,18 @@ enum ParamEnums
 	PAR_CV_SRC_17,
 	PAR_CV_SRC_18,
 
-	// MODIFIED: second FX bus (FX B). Appended after the mod matrix so older kit
-	// files still load (missing bytes are zero = bus B off). These are above 255,
-	// so the menu sends them as CC3 and they are applied in FxBus2_setFromParam().
-	PAR_FX2_TYPE, //301
-	PAR_FX2_ROUTING,
-	PAR_FX2_DRY_WET,
-	PAR_FX2_RATIO,
-	PAR_FX2_P1,
-	PAR_FX2_P2,
-	PAR_FX2_P3,
-	PAR_FX2_P4, //308
+	//#########################################
+	//######## GOLEM 2 kit parameters #########
+	//#########################################
+	// Appended after the mod matrix so kits saved with the official firmware still load:
+	// bytes missing from older kit files read as 0. These are above 255, so the menu sends
+	// them as CC3 and they are applied in golem_setParam() (MidiParser.c).
+	// Keep them before END_OF_SOUND_PARAMETERS and never add parameters after the globals.
 
-	// MODIFIED: separate open hi-hat voice (voice 7), applied in midiParser_hihat7SetParam().
-	// PAR_HH7_VALID is 0 in kits saved before this firmware: on load, voice 7 is then
-	// initialised from voice 6 (with the old open decay and choke on) so old kits sound the same.
-	PAR_HH7_VALID, //309
+	// Separate open hi-hat (voice 7). PAR_HH7_VALID holds GOLEM_KIT_MARKER in kits saved with
+	// GOLEM 2. Other kits (official firmware, Golem 1) are upgraded on load: voice 7 starts as a
+	// copy of the old shared hat (open decay, choke on) so they sound the same as before.
+	PAR_HH7_VALID,				//301
 	PAR_HH7_COARSE,
 	PAR_HH7_FINE,
 	PAR_HH7_WAVE1,
@@ -437,8 +433,37 @@ enum ParamEnums
 	PAR_HH7_DECIMATION,
 	PAR_HH7_DISTORTION,
 	PAR_HH7_AUDIO_OUT,
-	PAR_HH7_CHOKE, //336
+	PAR_HH7_CHOKE,				//328 - 1: the closed hat chokes the open hat
 
+	// Per voice FX send (0 = off). The voice keeps its own output and additionally feeds
+	// the FX bus with this amount; the FX dry/wet acts as the return level for sends.
+	PAR_FX_SEND1,				//329
+	PAR_FX_SEND2,
+	PAR_FX_SEND3,
+	PAR_FX_SEND4,
+	PAR_FX_SEND5,
+	PAR_FX_SEND6,
+	PAR_FX_SEND7,				//335
+
+	// User sample start and length for each voice (applies to every oscillator of the voice
+	// that plays a sample). Start 0 = beginning, length 127 = up to the end of the file.
+	PAR_SMP_START1,				//336
+	PAR_SMP_START2,
+	PAR_SMP_START3,
+	PAR_SMP_START4,
+	PAR_SMP_START5,
+	PAR_SMP_START6,
+	PAR_SMP_START7,
+	PAR_SMP_LEN1,				//343
+	PAR_SMP_LEN2,
+	PAR_SMP_LEN3,
+	PAR_SMP_LEN4,
+	PAR_SMP_LEN5,
+	PAR_SMP_LEN6,
+	PAR_SMP_LEN7,
+	// Hi-hat pitch follows velocity: 0 = off, 127 = soft hits up to 12 semitones lower
+	PAR_HH6_VEL_PITCH,			//350
+	PAR_HH7_VEL_PITCH,			//351
 
 	//#########################################
 	//######## End of sound Parameters ########
@@ -483,15 +508,6 @@ enum ParamEnums
 
 	PAR_STEP_FLAM,
 	PAR_STEP_SHIFT,
-
-	// MODIFIED: parameter randomizer (menu only, not saved)
-	PAR_RAND_AMOUNT,
-	PAR_RAND_TARGET,
-	PAR_RAND_GO,
-	PAR_RAND_UNDO,
-
-	// MODIFIED: morph only one voice (0 = all voices, 1..7 = voice 1..7). Menu only, not saved.
-	PAR_MORPH_VOICE,
 
 	
 	//#########################################

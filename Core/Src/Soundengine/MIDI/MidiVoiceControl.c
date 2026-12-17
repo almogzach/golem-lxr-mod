@@ -14,6 +14,8 @@
 
 #include <Soundengine/TriggerProcessor.h>
 #include "Soundengine/MIDI/MidiVoiceControl.h"
+#include "Soundengine/GolemClock.h"	// GOLEM 2
+#include "menu/golemScreen.h"		// GOLEM 2
 #include "Soundengine/DSPAudio/DrumVoice.h"
 #include "Soundengine/DSPAudio/Snare.h"
 #include "Soundengine/DSPAudio/HiHat.h"
@@ -69,6 +71,10 @@ void voiceControl_processQueue()
 						Cymbal_trigger(voiceQueueVel[voice], voiceQueueNote[voice]);
 					else
 						HiHat_trigger(voiceQueueVel[voice],voice-5,voiceQueueNote[voice]);
+
+					// GOLEM 2: tempo and screensaver follow the hits
+					golemClock_hit((uint8_t)voice, voiceQueueVel[voice]);
+					golemScreen_hit((uint8_t)voice, voiceQueueVel[voice]);
 
 					//only flash LEDs when not in voice select mode (DRUM)
 					if(!buttonHandler_getDrumButton())

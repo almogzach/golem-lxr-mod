@@ -8,7 +8,8 @@
  */
 
 #include "menu/menu.h"
-#include "menu/randomizer.h"	// MODIFIED: parameter randomizer
+#include "Soundengine/DSPAudio/UserSamples.h"	// GOLEM 2
+#include "Soundengine/GolemParams.h"	// GOLEM 2
 #include "lcd.h"
 #include <string.h>
 #include <stdlib.h>
@@ -31,6 +32,8 @@
 #include <frontPanelParser_ui.h>
 #include "front.h"
 #include "Soundengine/FxBus.h"
+#include "Soundengine/GolemClock.h"	// GOLEM 2
+#include "menu/golemScreen.h"	// GOLEM 2
 //#include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/Soundengine.h"
 
@@ -258,22 +261,14 @@ const Name valueNames[NUM_NAMES] =
 
 		{SHORT_CV, CAT_GLOBAL, LONG_CV},/*TEXT_CV_SAVE*/
 		{SHORT_MORPH_TARGET, CAT_SOUND, LONG_MORPH_TARGET},/*TEXT_MORPH_TARGET*/
-
-		// MODIFIED: FX bus B page labels
-		{SHORT_TYPE, CAT_FXB, LONG_TYPE},			/*TEXT_FXB_TYPE*/
-		{SHORT_OUT, CAT_FXB, LONG_AUDIO_OUT},		/*TEXT_FXB_ROUTING*/
-		{SHORT_DRY_WET, CAT_FXB, LONG_DRY_WET},	/*TEXT_FXB_DRY_WET*/
-		{SHORT_RATIO, CAT_FXB, LONG_RATIO},		/*TEXT_FXB_RATIO*/
-		{SHORT_P1, CAT_FXB, LONG_P1},				/*TEXT_FXB_P1*/
-		{SHORT_P2, CAT_FXB, LONG_P2},				/*TEXT_FXB_P2*/
-		{SHORT_P3, CAT_FXB, LONG_P3},				/*TEXT_FXB_P3*/
-		{SHORT_P4, CAT_FXB, LONG_P4},				/*TEXT_FXB_P4*/
-		{SHORT_CHOKE, CAT_VOICE, LONG_CHOKE},		/*TEXT_HH7_CHOKE*/	// MODIFIED: voice 7
-		{SHORT_AMNT, CAT_RND, LONG_AMOUNT},		/*TEXT_RND_AMOUNT*/	// MODIFIED: randomizer
-		{SHORT_RND_TARGET, CAT_RND, LONG_RND_TARGET},	/*TEXT_RND_TARGET*/
-		{SHORT_RND_GO, CAT_RND, LONG_RND_GO},		/*TEXT_RND_GO*/
-		{SHORT_RND_UNDO, CAT_RND, LONG_RND_UNDO},	/*TEXT_RND_UNDO*/
-		{SHORT_MORPH_VOICE, CAT_SOUND, LONG_MORPH_VOICE},	/*TEXT_MORPH_VOICE*/	// MODIFIED
+		{SHORT_CHOKE, CAT_VOICE, LONG_CHOKE},/*TEXT_CHOKE*/ // GOLEM 2
+		{SHORT_FX_SEND, CAT_FX, LONG_FX_SEND},/*TEXT_FX_SEND*/ // GOLEM 2
+		{SHORT_SMP_START, CAT_TRANS, LONG_SMP_START},/*TEXT_SMP_START*/ // GOLEM 2
+		{SHORT_SMP_LEN, CAT_TRANS, LONG_SMP_LEN},/*TEXT_SMP_LEN*/ // GOLEM 2
+		{SHORT_VEL_PITCH, CAT_VOICE, LONG_VEL_PITCH},/*TEXT_VEL_PITCH*/ // GOLEM 2
+		{SHORT_SAVER_TIME, CAT_GLOBAL, LONG_SAVER_TIME},/*TEXT_SAVER_TIME*/ // GOLEM 2
+		{SHORT_BEAT_VOICE, CAT_GLOBAL, LONG_BEAT_VOICE},/*TEXT_BEAT_VOICE*/ // GOLEM 2
+		{SHORT_CV5_MODE, CAT_GLOBAL, LONG_CV5_MODE},/*TEXT_CV5_MODE*/ // GOLEM 2
 
 
 
@@ -591,45 +586,59 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_CV_SRC_17*/		DTYPE_MENU | (MENU_CV_SRC<<8),
 		/*PAR_CV_SRC_18*/		DTYPE_MENU | (MENU_CV_SRC<<8),
 
-		// MODIFIED: FX bus B
-		/*PAR_FX2_TYPE*/		DTYPE_MENU | (MENU_FXB<<8),
-		/*PAR_FX2_ROUTING*/		DTYPE_MENU | (MENU_AUDIO_OUT_FX<<8),
-		/*PAR_FX2_DRY_WET*/		DTYPE_0B100,
-		/*PAR_FX2_RATIO*/		DTYPE_MENU | (MENU_RATIO<<8),
-		/*PAR_FX2_P1*/			DTYPE_0B127,
-		/*PAR_FX2_P2*/			DTYPE_0B127,
-		/*PAR_FX2_P3*/			DTYPE_0B127,
-		/*PAR_FX2_P4*/			DTYPE_0B127,
-
-		// MODIFIED: voice 7 (separate open hi-hat)
-		/*PAR_HH7_VALID*/		DTYPE_0B127,
-		/*PAR_HH7_COARSE*/		DTYPE_PM63,
-		/*PAR_HH7_FINE*/		DTYPE_PM63,
-		/*PAR_HH7_WAVE1*/		DTYPE_MENU | (MENU_WAVEFORM<<8),
-		/*PAR_HH7_PWM*/			DTYPE_0B127,
-		/*PAR_HH7_ATTACK*/		DTYPE_0B127,
-		/*PAR_HH7_DECAY*/		DTYPE_0B127,
-		/*PAR_HH7_SLOPE*/		DTYPE_0B127,
-		/*PAR_HH7_VOLUME_MOD*/	DTYPE_ON_OFF,
-		/*PAR_HH7_MOD_OSC_F1*/	DTYPE_PM63,
-		/*PAR_HH7_MOD_OSC_F2*/	DTYPE_PM63,
-		/*PAR_HH7_MOD_OSC_GAIN1*/ DTYPE_0B127,
-		/*PAR_HH7_MOD_OSC_GAIN2*/ DTYPE_0B127,
-		/*PAR_HH7_WAVE2*/		DTYPE_MENU | (MENU_WAVEFORM<<8),
-		/*PAR_HH7_WAVE3*/		DTYPE_MENU | (MENU_WAVEFORM<<8),
-		/*PAR_HH7_TRANS_WAVE*/	DTYPE_MENU | (MENU_TRANS<<8),
-		/*PAR_HH7_TRANS_VOL*/	DTYPE_0B127,
-		/*PAR_HH7_TRANS_FREQ*/	DTYPE_0B127,
-		/*PAR_HH7_FILTER_FREQ*/	DTYPE_0B127,
-		/*PAR_HH7_RESO*/		DTYPE_0B127,
-		/*PAR_HH7_FILTER_TYPE*/	DTYPE_MENU | (MENU_FILTER<<8),
-		/*PAR_HH7_FILTER_DRIVE*/ DTYPE_0B127,
-		/*PAR_HH7_VOL*/			DTYPE_0B127,
-		/*PAR_HH7_PAN*/			DTYPE_PM63,
-		/*PAR_HH7_DECIMATION*/	DTYPE_0B127,
-		/*PAR_HH7_DISTORTION*/	DTYPE_0B127,
-		/*PAR_HH7_AUDIO_OUT*/	DTYPE_MENU | (MENU_AUDIO_OUT<<8),
-		/*PAR_HH7_CHOKE*/		DTYPE_ON_OFF,
+		// GOLEM 2: open hi-hat (voice 7)
+		/*PAR_HH7_VALID*/			DTYPE_0B127,	// kit marker, not shown in the menu
+		/*PAR_HH7_COARSE*/			DTYPE_PM63,
+		/*PAR_HH7_FINE*/			DTYPE_PM63,
+		/*PAR_HH7_WAVE1*/			DTYPE_MENU | (MENU_WAVEFORM<<8),
+		/*PAR_HH7_PWM*/				DTYPE_0B127,
+		/*PAR_HH7_ATTACK*/			DTYPE_0B127,
+		/*PAR_HH7_DECAY*/			DTYPE_0B127,
+		/*PAR_HH7_SLOPE*/			DTYPE_0B127,
+		/*PAR_HH7_VOLUME_MOD*/		DTYPE_ON_OFF,
+		/*PAR_HH7_MOD_OSC_F1*/		DTYPE_PM63,
+		/*PAR_HH7_MOD_OSC_F2*/		DTYPE_PM63,
+		/*PAR_HH7_MOD_OSC_GAIN1*/	DTYPE_0B127,
+		/*PAR_HH7_MOD_OSC_GAIN2*/	DTYPE_0B127,
+		/*PAR_HH7_WAVE2*/			DTYPE_MENU | (MENU_WAVEFORM<<8),
+		/*PAR_HH7_WAVE3*/			DTYPE_MENU | (MENU_WAVEFORM<<8),
+		/*PAR_HH7_TRANS_WAVE*/		DTYPE_MENU | (MENU_TRANS<<8),
+		/*PAR_HH7_TRANS_VOL*/		DTYPE_0B127,
+		/*PAR_HH7_TRANS_FREQ*/		DTYPE_0B127,
+		/*PAR_HH7_FILTER_FREQ*/		DTYPE_0B127,
+		/*PAR_HH7_RESO*/			DTYPE_0B127,
+		/*PAR_HH7_FILTER_TYPE*/		DTYPE_MENU | (MENU_FILTER<<8),
+		/*PAR_HH7_FILTER_DRIVE*/	DTYPE_0B127,
+		/*PAR_HH7_VOL*/				DTYPE_0B127,
+		/*PAR_HH7_PAN*/				DTYPE_PM63,
+		/*PAR_HH7_DECIMATION*/		DTYPE_0B127,
+		/*PAR_HH7_DISTORTION*/		DTYPE_0B127,
+		/*PAR_HH7_AUDIO_OUT*/		DTYPE_MENU | (MENU_AUDIO_OUT<<8),
+		/*PAR_HH7_CHOKE*/			DTYPE_ON_OFF,
+		// GOLEM 2: FX send per voice
+		/*PAR_FX_SEND1*/			DTYPE_0B127,
+		/*PAR_FX_SEND2*/			DTYPE_0B127,
+		/*PAR_FX_SEND3*/			DTYPE_0B127,
+		/*PAR_FX_SEND4*/			DTYPE_0B127,
+		/*PAR_FX_SEND5*/			DTYPE_0B127,
+		/*PAR_FX_SEND6*/			DTYPE_0B127,
+		/*PAR_FX_SEND7*/			DTYPE_0B127,
+		/*PAR_SMP_START1*/		DTYPE_0B127,
+		/*PAR_SMP_START2*/		DTYPE_0B127,
+		/*PAR_SMP_START3*/		DTYPE_0B127,
+		/*PAR_SMP_START4*/		DTYPE_0B127,
+		/*PAR_SMP_START5*/		DTYPE_0B127,
+		/*PAR_SMP_START6*/		DTYPE_0B127,
+		/*PAR_SMP_START7*/		DTYPE_0B127,
+		/*PAR_SMP_LEN1*/		DTYPE_0B127,
+		/*PAR_SMP_LEN2*/		DTYPE_0B127,
+		/*PAR_SMP_LEN3*/		DTYPE_0B127,
+		/*PAR_SMP_LEN4*/		DTYPE_0B127,
+		/*PAR_SMP_LEN5*/		DTYPE_0B127,
+		/*PAR_SMP_LEN6*/		DTYPE_0B127,
+		/*PAR_SMP_LEN7*/		DTYPE_0B127,
+		/*PAR_HH6_VEL_PITCH*/		DTYPE_0B127,
+		/*PAR_HH7_VEL_PITCH*/		DTYPE_0B127,
 
 
 	    /*PAR_ROLL*/ 			DTYPE_MENU | (MENU_ROLL_RATES<<8),
@@ -657,13 +666,6 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 	    /*PAR_TRACK_ROTATION*/  DTYPE_1B16,  //**PATROT this is not shown in menu, but if it were it would really be 0 to 15
 		/*PAR_STEP_FLAM*/ 		DTYPE_MENU | (MENU_STEP_FLAM<<8),							//251
 		/*PAR_STEP_SHIFT*/		DTYPE_MENU | (MENU_STEP_SHIFT<<8),
-
-		// MODIFIED: parameter randomizer
-		/*PAR_RAND_AMOUNT*/		DTYPE_0B100,
-		/*PAR_RAND_TARGET*/		DTYPE_MENU | (MENU_RND_TARGET<<8),
-		/*PAR_RAND_GO*/			DTYPE_MENU | (MENU_RND_ACT<<8),
-		/*PAR_RAND_UNDO*/		DTYPE_MENU | (MENU_RND_ACT<<8),
-		/*PAR_MORPH_VOICE*/		DTYPE_MENU | (MENU_MORPH_VOICE<<8),	// MODIFIED
 	    /*PAR_BPM*/ 			DTYPE_0B255,							//251
 	    /*PAR_MIDI_CHAN_1*/ 	DTYPE_1B16,
 	    /*PAR_MIDI_CHAN_2*/ 	DTYPE_1B16,
@@ -673,9 +675,9 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 	    /*PAR_MIDI_CHAN_6*/ 	DTYPE_1B16,
 	   /*PAR_CV_SAVE*/ 			DTYPE_MENU| (MENU_CV_SAVE<<8),
 	    /*PAR_FOLLOW*/ 			DTYPE_ON_OFF,//DTYPE_MENU | (MENU_FOLLOW<<8),
-	    /*PAR_QUANTISATION*/ 	DTYPE_MENU | (MENU_SEQ_QUANT<<8),
-	    /*PAR_SCREENSAVER_ON_OFF*/ DTYPE_ON_OFF,						//261
-	    /*PAR_MIDI_MODE*/ 		DTYPE_MENU | (MENU_MIDI<<8),			  // This is now unused.
+	    /*PAR_QUANTISATION*/ 	DTYPE_MENU | (MENU_SAVER_TIME<<8),		// GOLEM 2: screensaver time
+	    /*PAR_SCREENSAVER_ON_OFF*/ DTYPE_MENU | (MENU_SCREENSAVER<<8),	// GOLEM 2: screensaver scene //261
+	    /*PAR_MIDI_MODE*/ 		DTYPE_MENU | (MENU_BEAT_VOICE<<8),		// GOLEM 2: beat voice (was unused)
 	    /*PAR_MIDI_CHAN_7*/ 	DTYPE_1B16,
 	    /*PAR_MIDI_ROUTING*/	DTYPE_MENU | (MENU_MIDI_ROUTING<<8),
 	    /*PAR_MIDI_FILT_TX*/    DTYPE_MENU | (MENU_MIDI_FILTERING<<8),
@@ -683,7 +685,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 		/*PAR_PRESCALER_CLOCK_IN*/		DTYPE_MENU | (MENU_PPQ_IN<<8),
 		/*PAR_PRESCALER_CLOCK_OUT1*/	DTYPE_MENU | (MENU_PPQ_OUT<<8),
 		/*PAR_PRESCALER_CLOCK_OUT2*/	DTYPE_MENU | (MENU_PPQ_OUT<<8),
-		/*PAR_TRIGGER_GATE_MODE*/	DTYPE_ON_OFF,
+		/*PAR_TRIGGER_GATE_MODE*/	DTYPE_MENU | (MENU_CV5_MODE<<8),	// GOLEM 2: CV5 mode (was unused)
 	    /*PAR_BAR_RESET_MODE*/  DTYPE_ON_OFF,
 	    /*PAR_MIDI_CHAN_GLOBAL*/DTYPE_1B16,		// global midi channel
 
@@ -889,8 +891,6 @@ void menu_init()
 	//frontPanel_sendData(SEQ_CC,SEQ_ROLL_RATE,8); //value is initialized in cortex firmware
 
 	activeParameters[PAR_BPM] = 120;
-
-	randomizer_init();	// MODIFIED: parameter randomizer defaults
 
 
 	// todo I tried to move everything below here to main.c before the call
@@ -1138,6 +1138,10 @@ void menu_tick()
 		}
 	}
 
+
+	// GOLEM 2: the screensaver owns the display (graphic mode). A text transfer that already
+	// started is finished first; the screensaver waits for that (screensaver_check)
+	if(screensaver_Active && (display_refresh_state == 0)) return;
 
 	if(display_needs_clear_all && (display_refresh_state == 0))
 	{
@@ -1532,6 +1536,12 @@ static void menu_repaintLoadSavePage()
 				*/
 				editDisplayBuffer[1][14] = 0;
 				editDisplayBuffer[1][15] = 0;
+				// GOLEM 2: mark the kit that is loaded now, so a load can be seen on the display
+				if((menu_saveOptions.category == SAVE_TYPE_KIT && menu_selectedPresetNr[SAVE_TYPE_KIT] == menu_loadedPresetNr[CURRENT_KIT]) ||
+				   (menu_saveOptions.category == SAVE_TYPE_MORPH && menu_selectedPresetNr[SAVE_TYPE_MORPH] == menu_loadedPresetNr[CURRENT_MORPH]))
+				{
+					memcpy(&editDisplayBuffer[1][14],menuText_ok,2);
+				}
 			//}
 		}
 	}
@@ -1697,6 +1707,16 @@ static void menu_displayModTargetShort(uint8_t curParmVal, char *valueAsText, ch
 }
 
 //-----------------------------------------------------------------
+// GOLEM 2: with a synced delay the delay time knob picks a note value. Returns 1 if buf was set
+static uint8_t golem_delayNoteText(uint16_t parNr, uint8_t value, char* buf)
+{
+	if(parNr != PAR_FX_P1 || activeParameters[PAR_FX_TYPE] != FX_DELAY || !(activeParameters[PAR_FX_DELAY_TYPE] & 2))
+		return 0;
+	const char* n = golemClock_delayNoteName(value);
+	for(int i=0;i<3;i++) buf[i] = (n[i] && (i==0 || n[i-1])) ? n[i] : ' ';
+	return 1;
+}
+//-----------------------------------------------------------------
 // paint the screen when in normal parameter edit mode
 // (as opposed to repainting the load save screen)
 void menu_repaintGeneric()
@@ -1794,12 +1814,29 @@ void menu_repaintGeneric()
 				const uint8_t menuId = (parameter_dtypes[parNr] >> 8);
 				// get the value name
 				getMenuItemNameForValue(menuId, curParmVal, &editDisplayBuffer[1][13]);
+				// GOLEM 2: show the file name of a user sample on the left of the bottom row
+				if((menuId == MENU_WAVEFORM) && (curParmVal >= waveformNames[0][0]))
+				{
+					const uint8_t voice = golem_sampleVoiceForParam(parNr);
+					const uint8_t idx = (uint8_t)(curParmVal - waveformNames[0][0]);
+					const char* name = userSamples_getVoiceName(voice, idx);
+					if(name)
+					{
+						memcpy(&editDisplayBuffer[1][0], name, strlen(name));
+						// the file is on the card but did not fit in sample memory: it is silent
+						if(!userSamples_isVoiceSampleLoaded(voice, idx)) editDisplayBuffer[1][8] = '!';
+					}
+					else
+					{
+						memcpy(&editDisplayBuffer[1][0], "no file", 7);
+					}
+				}
 			}
 				break; // switch(parameters[parNr].dtype&0x0F) case DTYPE_MENU
 
 			case DTYPE_PM63: //switch(parameters_dtypes[parNr] & 0x0F)
 				// -63 to +63
-				if( (parNr == PAR_COARSE1) || (parNr == PAR_COARSE2) || (parNr == PAR_COARSE3) || (parNr == PAR_COARSE4) || (parNr == PAR_COARSE5) || (parNr == PAR_COARSE6)  || (parNr == PAR_FM_FREQ1) || (parNr == PAR_FM_FREQ2) || (parNr == PAR_FM_FREQ3) || (parNr == PAR_MOD_OSC_F1_CYM)  || (parNr == PAR_MOD_OSC_F2_CYM) || (parNr == PAR_MOD_OSC_F1) || (parNr == PAR_MOD_OSC_F2) || (parNr == PAR_HH7_COARSE) || (parNr == PAR_HH7_MOD_OSC_F1) || (parNr == PAR_HH7_MOD_OSC_F2) ) // MODIFIED: + voice 7
+				if( (parNr == PAR_COARSE1) || (parNr == PAR_COARSE2) || (parNr == PAR_COARSE3) || (parNr == PAR_COARSE4) || (parNr == PAR_COARSE5) || (parNr == PAR_COARSE6)  || (parNr == PAR_FM_FREQ1) || (parNr == PAR_FM_FREQ2) || (parNr == PAR_FM_FREQ3) || (parNr == PAR_MOD_OSC_F1_CYM)  || (parNr == PAR_MOD_OSC_F2_CYM) || (parNr == PAR_MOD_OSC_F1) || (parNr == PAR_MOD_OSC_F2) || (parNr == PAR_HH7_COARSE) || (parNr == PAR_HH7_MOD_OSC_F1) || (parNr == PAR_HH7_MOD_OSC_F2) )
 				{
 					numtostrps(&editDisplayBuffer[1][13],(int8_t)(curParmVal - 60));
 				}
@@ -1861,6 +1898,7 @@ void menu_repaintGeneric()
 
 
 			} //switch(parameters_dtypes[parNr] & 0x0F) end
+			golem_delayNoteText(parNr, curParmVal, &editDisplayBuffer[1][13]);	// GOLEM 2
 
 		} // parameter type is not automation target
 
@@ -1918,7 +1956,7 @@ void menu_repaintGeneric()
 					*/
 				case DTYPE_PM63: //switch(parameters[parNr].dtype&0x0F)
 					// -63 to 64
-					if( (parNr == PAR_COARSE1) || (parNr == PAR_COARSE2) || (parNr == PAR_COARSE3) || (parNr == PAR_COARSE4) || (parNr == PAR_COARSE5) || (parNr == PAR_COARSE6)  || (parNr == PAR_FM_FREQ1) || (parNr == PAR_FM_FREQ2) || (parNr == PAR_FM_FREQ3) || (parNr == PAR_MOD_OSC_F1_CYM)  || (parNr == PAR_MOD_OSC_F2_CYM) || (parNr == PAR_MOD_OSC_F1) || (parNr == PAR_MOD_OSC_F2) || (parNr == PAR_HH7_COARSE) || (parNr == PAR_HH7_MOD_OSC_F1) || (parNr == PAR_HH7_MOD_OSC_F2) ) // MODIFIED: + voice 7
+					if( (parNr == PAR_COARSE1) || (parNr == PAR_COARSE2) || (parNr == PAR_COARSE3) || (parNr == PAR_COARSE4) || (parNr == PAR_COARSE5) || (parNr == PAR_COARSE6)  || (parNr == PAR_FM_FREQ1) || (parNr == PAR_FM_FREQ2) || (parNr == PAR_FM_FREQ3) || (parNr == PAR_MOD_OSC_F1_CYM)  || (parNr == PAR_MOD_OSC_F2_CYM) || (parNr == PAR_MOD_OSC_F1) || (parNr == PAR_MOD_OSC_F2) || (parNr == PAR_HH7_COARSE) || (parNr == PAR_HH7_MOD_OSC_F1) || (parNr == PAR_HH7_MOD_OSC_F2) )
 					{
 						numtostrps(valueAsText,(int8_t)(curParmVal - 60));
 					}
@@ -1998,6 +2036,7 @@ void menu_repaintGeneric()
 
 
 				} //switch(parameters[parNr].dtype&0x0F) end
+				golem_delayNoteText(parNr, curParmVal, valueAsText);	// GOLEM 2
 
 			} // if(parNr==PAR_NONE)
 
@@ -2436,10 +2475,14 @@ void menu_handleLoadSaveMenu(int8_t inc, uint8_t btnClicked)
 #if USE_INTERRUPT_ONLY_DURING_SAVE_PROJ
 	HAL_TIM_Base_Start_IT(&htim2);	//calc sample interrupt - prio 1
 #endif
-					preset_loadDrumsetRam(menu_selectedPresetNr[menu_saveOptions.category],0, 0);
+					// GOLEM 2: apply the whole kit right away instead of one parameter per audio block,
+					// then blend in the morph target again if the morph is not at 0
+					preset_loadDrumsetRam(menu_selectedPresetNr[menu_saveOptions.category],0, 1);
+					if(activeParameters[PAR_MORPH]) preset_morphNow(activeParameters[PAR_MORPH]);
 					menu_TargetVoiceGapIndex = getModTargetGapIndex(activeParameters[PAR_TARGET_LFO1 + menu_activeVoice]);
 
 					menu_loadedPresetNr[CURRENT_KIT] = menu_selectedPresetNr[menu_saveOptions.category];
+					menu_repaintAll();	// GOLEM 2: show "ok" next to the loaded kit
 
 					preset_touchTimer(PRESET_KIT_TIMER);
 
@@ -2801,6 +2844,29 @@ void menu_handleSongMenu(int8_t inc, uint8_t btnClicked)
 }
 #endif
 // given a menu id returns the number of entries
+// GOLEM 2: the waveform list of a voice ends with that voice's user samples.
+// Samples are picked only on the oscillator page's wave: the FM / modulator waves keep the
+// built-in shapes, so there is one place that loads a sample
+static uint8_t golem_isMainOscWave(uint16_t paramNr)
+{
+	switch(paramNr)
+	{
+	case PAR_OSC_WAVE_DRUM1: case PAR_OSC_WAVE_DRUM2: case PAR_OSC_WAVE_DRUM3:
+	case PAR_OSC_WAVE_SNARE: case PAR_WAVE1_CYM: case PAR_WAVE1_HH: case PAR_HH7_WAVE1:
+		return 1;
+	default:
+		return 0;
+	}
+}
+static uint8_t menu_maxEntriesForParam(uint8_t menuId, uint16_t paramNr)
+{
+	if(menuId == MENU_WAVEFORM)
+	{
+		if(!golem_isMainOscWave(paramNr)) return waveformNames[0][0];
+		return (uint8_t)(waveformNames[0][0] + userSamples_getVoiceCount(golem_sampleVoiceForParam(paramNr)));
+	}
+	return getMaxEntriesForMenu(menuId);
+}
 static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 {
 	switch(menuId) // clever GCC. no need to use pgm_read_byte
@@ -2829,7 +2895,7 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_NEXT_PATTERN:
 		return nextPatternNames[0][0];
 	case MENU_WAVEFORM:
-		return (uint8_t)(waveformNames[0][0] + menu_numSamples);
+		return waveformNames[0][0];
 	case MENU_ROLL_RATES:
 		return rollRateNames[0][0];
 	case MENU_MIDI_ROUTING:
@@ -2845,18 +2911,6 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 
 	case MENU_FX:
 		return fxNames[0][0];
-
-	case MENU_FXB:	// MODIFIED: FX bus B
-		return fxbNames[0][0];
-
-	case MENU_RND_TARGET:	// MODIFIED: randomizer
-		return rndTargetNames[0][0];
-
-	case MENU_RND_ACT:		// MODIFIED: randomizer
-		return rndActNames[0][0];
-
-	case MENU_MORPH_VOICE:	// MODIFIED: morph voice select
-		return morphVoiceNames[0][0];
 
 	case MENU_DIST:
 		return distNames[0][0];
@@ -2885,15 +2939,19 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 	case MENU_CV_SAVE:
 		return cvSaveNames[0][0];
 
+	// GOLEM 2
+	case MENU_SCREENSAVER:
+		return screensaverNames[0][0];
+	case MENU_SAVER_TIME:
+		return saverTimeNames[0][0];
+	case MENU_BEAT_VOICE:
+		return beatVoiceNames[0][0];
+	case MENU_CV5_MODE:
+		return cv5ModeNames[0][0];
+
 	default:
 		return 0;
 	}
-}
-
-// MODIFIED: number of entries of a menu, for the parameter randomizer
-uint8_t menu_getMaxEntriesForMenu(uint8_t menuId)
-{
-	return getMaxEntriesForMenu(menuId);
 }
 
 // given a menu id, and a value returns the name from PROGMEM
@@ -2919,9 +2977,9 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 			p=waveformNames[curParmVal + 1];
 		else
 		{
+			// GOLEM 2: user samples are shown as s01, s02, ... (sorted file names in /SAMPLES)
 			buf[0]='s';
-			buf[2]=' ';
-			numtostru(&buf[1],(uint8_t)(curParmVal - waveformNames[0][0]));
+			numtostrpu_2Bytes(&buf[1],(uint8_t)(curParmVal - waveformNames[0][0] + 1),'0');
 			return;
 		}
 		break;
@@ -2970,22 +3028,6 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		p=fxNames[curParmVal+1];
 		break;
 
-	case MENU_FXB:	// MODIFIED: FX bus B
-		p=fxbNames[curParmVal+1];
-		break;
-
-	case MENU_RND_TARGET:	// MODIFIED: randomizer
-		p=rndTargetNames[curParmVal+1];
-		break;
-
-	case MENU_RND_ACT:		// MODIFIED: randomizer
-		p=rndActNames[curParmVal+1];
-		break;
-
-	case MENU_MORPH_VOICE:	// MODIFIED: morph voice select
-		p=morphVoiceNames[curParmVal+1];
-		break;
-
 	case MENU_DIST:
 		p=distNames[curParmVal+1];
 		break;
@@ -3021,6 +3063,20 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 	case MENU_CV_SAVE:
 		p=cvSaveNames[curParmVal+1];
 			break;
+
+	// GOLEM 2 (values past the end show "---")
+	case MENU_SCREENSAVER:
+		p = curParmVal < screensaverNames[0][0] ? screensaverNames[curParmVal+1] : menuText_dash;
+		break;
+	case MENU_SAVER_TIME:
+		p = curParmVal < saverTimeNames[0][0] ? saverTimeNames[curParmVal+1] : menuText_dash;
+		break;
+	case MENU_BEAT_VOICE:
+		p = curParmVal < beatVoiceNames[0][0] ? beatVoiceNames[curParmVal+1] : menuText_dash;
+		break;
+	case MENU_CV5_MODE:
+		p = curParmVal < cv5ModeNames[0][0] ? cv5ModeNames[curParmVal+1] : menuText_dash;
+		break;
 
 
 	default:
@@ -3366,7 +3422,7 @@ static void menu_encoderChangeParameter(int8_t inc)
 		//get the used menu (upper 4 bit)
 		const uint8_t menuId = parameter_dtypes[paramNr] >> 8;
 		//get the number of entries
-		uint8_t numEntries = getMaxEntriesForMenu(menuId);
+		uint8_t numEntries = menu_maxEntriesForParam(menuId, paramNr);
 		if(*paramValue >= numEntries)
 			*paramValue = (uint8_t)(numEntries-1);
 
@@ -3559,27 +3615,7 @@ void menu_switchSubPage(uint8_t subPageNr, uint8_t toggle)
 	uint8_t activeParameter	= menuIndex & MASK_PARAMETER;
 	uint8_t activePage		= (menuIndex&MASK_PAGE)>>PAGE_SHIFT;
 
-	if((toggle) && (subPageNr == activePage) && (menu_activePage == FX_MODE_PAGE)
-#if MOD_MATRIX_4_PAGE
-		&& (buttonHandler_getMode() != SELECT_MODE_MOD)
-#endif
-		) {
-		// MODIFIED: FX page cycles bus A screen 1 -> bus A screen 2 -> bus B screen 1 -> bus B screen 2 -> bus A
-		if((activeParameter < 4) && has2ndPage(activePage)) {
-			activeParameter = 4;
-		} else if(activePage == FX_BUS_B_SUBPAGE) {
-			// MODIFIED: then the randomizer page, aimed at the voice being edited
-			activePage = RANDOM_SUBPAGE;
-			activeParameter = 0;
-			activeParameters[PAR_RAND_TARGET] = menu_getActiveVoice() < RANDOMIZER_TARGET_KIT ? menu_getActiveVoice() : RANDOMIZER_TARGET_KIT;
-		} else if(activePage == RANDOM_SUBPAGE) {
-			activePage = fxBus.fxType;
-			activeParameter = 0;
-		} else {
-			activePage = FX_BUS_B_SUBPAGE;
-			activeParameter = 0;
-		}
-	} else if((toggle) && (subPageNr == activePage)) { // toggle only
+	if((toggle) && (subPageNr == activePage)) { // toggle only
 		// we are toggling to next screen, or back to first
 		if(activeParameter < 4) {
 			// toggle to next if possible
@@ -3701,23 +3737,8 @@ void menu_switchPage(uint8_t pageNr)
 		break;
 
 	case FX_MODE_PAGE:
-		// MODIFIED: if bus B is showing, toggle from bus B instead of jumping back to bus A
-		if((menu_activePage == FX_MODE_PAGE) && ((menu_getSubPage() == FX_BUS_B_SUBPAGE) || (menu_getSubPage() == RANDOM_SUBPAGE)))
-		{
-			menu_switchSubPage(menu_getSubPage(), 1 );
-		}
-		else
-		{
-			if(menu_activePage != FX_MODE_PAGE)
-			{
-				// entering the FX page: start on bus A, screen 1
-				menu_switchSubPage(fxBus.fxType, 0 );
-			}
-			else
-			{
-				menu_switchSubPage(fxBus.fxType, 1 );
-			}
-		}
+
+		menu_switchSubPage(fxBus.fxType, 1 );
 		editModeActive = 0;
 		menu_activePage=FX_MODE_PAGE;
 		break;
@@ -3886,30 +3907,6 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 {
 	switch(paramNr)
 	{
-	// MODIFIED: parameter randomizer. "go!" runs it and the control returns to "---",
-	// so every further turn of the knob rolls a new variation.
-	case PAR_RAND_GO:
-		if(value)
-		{
-			activeParameters[PAR_RAND_GO] = 0;
-			randomizer_run(activeParameters[PAR_RAND_TARGET], activeParameters[PAR_RAND_AMOUNT]);
-		}
-		break;
-
-	case PAR_RAND_UNDO:
-		if(value)
-		{
-			activeParameters[PAR_RAND_UNDO] = 0;
-			randomizer_undo();
-		}
-		break;
-
-	// MODIFIED: morph voice changed: re-send the whole kit so voices that are no
-	// longer morphed go back to their own sound and the selected one morphs
-	case PAR_MORPH_VOICE:
-		preset_morph(preset_morphValue, 1);
-		break;
-
 
 	// midi mode is not used anymore
 	//case PAR_MIDI_MODE:
@@ -3997,8 +3994,17 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 		break;
 		*/
 
-	case PAR_SCREENSAVER_ON_OFF:
+	case PAR_SCREENSAVER_ON_OFF:	// GOLEM 2: screensaver scene
+		if(value >= GOLEM_SAVER_NUM) activeParameters[paramNr] = GOLEM_SAVER_ALL;
+		break;
 
+	case PAR_QUANTISATION:			// GOLEM 2: screensaver time
+		if(value >= saverTimeNames[0][0]) activeParameters[paramNr] = 0;
+		break;
+
+	case PAR_MIDI_MODE:				// GOLEM 2: beat voice
+		if(value >= 7) activeParameters[paramNr] = value = 0;
+		golemClock_beatVoice = value;
 		break;
 
 	case PAR_BPM:
@@ -4176,9 +4182,10 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_PRESCALER_CLOCK_OUT2:
 			frontPanel_sendData(SEQ_CC, SEQ_TRIGGER_OUT2_PPQ, value);
 			break;
-	case PAR_TRIG_GATE_MODE:
-			frontPanel_sendData(SEQ_CC, SEQ_TRIGGER_GATE_MODE, value);
-			break;
+	case PAR_TRIG_GATE_MODE:		// GOLEM 2: CV5 mode (the stock gate mode was not used on the module)
+		if(value >= GOLEM_CV5_NUM_MODES) activeParameters[paramNr] = value = GOLEM_CV5_CV;
+		golemClock_cv5Mode = value;
+		break;
 	case PAR_BAR_RESET_MODE:
 		frontPanel_sendData(SEQ_CC, SEQ_BAR_RESET_MODE, value);
 		break;
@@ -4300,7 +4307,7 @@ static uint8_t limitPotValue(int8_t diff, uint16_t paramNr)
 		//get the used menu (upper 4 bit)
 		const uint8_t menuId = parameter_dtypes[paramNr] >> 8;
 		//get the number of entries
-		uint8_t numEntries=getMaxEntriesForMenu(menuId);
+		uint8_t numEntries=menu_maxEntriesForParam(menuId, paramNr);
 		//return (uint8_t)(frac * (numEntries-1));
 		if(newValue > (numEntries-1)) newValue = (numEntries-1);
 	}
@@ -4384,7 +4391,7 @@ static uint8_t getDtypeValue(uint8_t value, uint16_t paramNr)
 		//get the used menu (upper 4 bit)
 		const uint8_t menuId = pgm_read_word(&parameter_dtypes[paramNr]) >> 8;
 		//get the number of entries
-		uint8_t numEntries=getMaxEntriesForMenu(menuId);
+		uint8_t numEntries=menu_maxEntriesForParam(menuId, paramNr);
 		return (uint8_t)(frac * (numEntries-1));
 	}
 
@@ -4667,7 +4674,7 @@ uint8_t menu_parseKnobValue(uint8_t potNr, int16_t diff)
 		//Do not morph audio routing or globals
 		if((paramNr < END_OF_SOUND_PARAMETERS))
 		{
-			if((paramNr >= PAR_AUDIO_OUT1) && (paramNr <= PAR_AUDIO_OUT6)) //morph_index++;
+			if(((paramNr >= PAR_AUDIO_OUT1) && (paramNr <= PAR_AUDIO_OUT6)) || golem_isMorphExcluded(paramNr)) // GOLEM 2: also voice 7 routing/choke
 			{
 				//always use source kit (morph = 0) for audio routing
 				morph = 0;
