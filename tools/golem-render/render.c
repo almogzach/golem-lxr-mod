@@ -11,6 +11,7 @@
  *            (lines starting with # are ignored)
  * options:   -t <seconds>          length of the render (default: last hit + 2 s)
  *            -p <param>=<value>    override a kit parameter (repeatable)
+ *            -g <dB>               output level (0..12, as the global "out" setting)
  *            -s <file.wav>         add a user sample (16 bit PCM WAV, repeatable, s01, s02, ...)
  *
  * The kit is applied the way the module applies a loaded kit: every sound parameter is
@@ -207,6 +208,11 @@ int main(int argc, char** argv)
 		else if(!strcmp(argv[i], "-t") && i+1 < argc)
 		{
 			length = atof(argv[i+1]);
+			i++;
+		}
+		else if(!strcmp(argv[i], "-g") && i+1 < argc)
+		{
+			mixer_setOutputGainDb((uint8_t)atoi(argv[i+1]));	// GOLEM 2: output level in dB
 			i++;
 		}
 		else if(!strcmp(argv[i], "-s")) i++;

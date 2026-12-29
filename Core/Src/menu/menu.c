@@ -33,6 +33,7 @@
 #include "front.h"
 #include "Soundengine/FxBus.h"
 #include "Soundengine/GolemClock.h"	// GOLEM 2
+#include "Soundengine/DSPAudio/mixer.h"	// GOLEM 2: output level
 #include "menu/golemScreen.h"	// GOLEM 2
 //#include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/Soundengine.h"
@@ -269,6 +270,7 @@ const Name valueNames[NUM_NAMES] =
 		{SHORT_SAVER_TIME, CAT_GLOBAL, LONG_SAVER_TIME},/*TEXT_SAVER_TIME*/ // GOLEM 2
 		{SHORT_BEAT_VOICE, CAT_GLOBAL, LONG_BEAT_VOICE},/*TEXT_BEAT_VOICE*/ // GOLEM 2
 		{SHORT_CV5_MODE, CAT_GLOBAL, LONG_CV5_MODE},/*TEXT_CV5_MODE*/ // GOLEM 2
+		{SHORT_OUT_GAIN, CAT_GLOBAL, LONG_OUT_GAIN},/*TEXT_OUT_GAIN*/ // GOLEM 2
 
 
 
@@ -684,7 +686,7 @@ const enum Datatypes PROGMEM parameter_dtypes[NUM_PARAMS] = {
 	    /*PAR_MIDI_FILT_RX*/    DTYPE_MENU | (MENU_MIDI_FILTERING<<8),
 		/*PAR_PRESCALER_CLOCK_IN*/		DTYPE_MENU | (MENU_PPQ_IN<<8),
 		/*PAR_PRESCALER_CLOCK_OUT1*/	DTYPE_MENU | (MENU_PPQ_OUT<<8),
-		/*PAR_PRESCALER_CLOCK_OUT2*/	DTYPE_MENU | (MENU_PPQ_OUT<<8),
+		/*PAR_PRESCALER_CLOCK_OUT2*/	DTYPE_MENU | (MENU_OUT_GAIN<<8),	// GOLEM 2: output level (was unused)
 		/*PAR_TRIGGER_GATE_MODE*/	DTYPE_MENU | (MENU_CV5_MODE<<8),	// GOLEM 2: CV5 mode (was unused)
 	    /*PAR_BAR_RESET_MODE*/  DTYPE_ON_OFF,
 	    /*PAR_MIDI_CHAN_GLOBAL*/DTYPE_1B16,		// global midi channel
@@ -2948,6 +2950,8 @@ static uint8_t getMaxEntriesForMenu(uint8_t menuId)
 		return beatVoiceNames[0][0];
 	case MENU_CV5_MODE:
 		return cv5ModeNames[0][0];
+	case MENU_OUT_GAIN:
+		return outGainNames[0][0];
 
 	default:
 		return 0;
@@ -3076,6 +3080,9 @@ static void getMenuItemNameForValue(const uint8_t menuId, const uint8_t curParmV
 		break;
 	case MENU_CV5_MODE:
 		p = curParmVal < cv5ModeNames[0][0] ? cv5ModeNames[curParmVal+1] : menuText_dash;
+		break;
+	case MENU_OUT_GAIN:
+		p = curParmVal < outGainNames[0][0] ? outGainNames[curParmVal+1] : menuText_dash;
 		break;
 
 
@@ -4179,9 +4186,10 @@ void menu_parseGlobalParam(uint16_t paramNr, uint8_t value)
 	case PAR_PRESCALER_CLOCK_OUT1:
 			frontPanel_sendData(SEQ_CC, SEQ_TRIGGER_OUT1_PPQ, value);
 			break;
-	case PAR_PRESCALER_CLOCK_OUT2:
-			frontPanel_sendData(SEQ_CC, SEQ_TRIGGER_OUT2_PPQ, value);
-			break;
+	case PAR_PRESCALER_CLOCK_OUT2:	// GOLEM 2: output level, 2 dB steps (the stock clock out 2 is not on the module)
+		if(value >= outGainNames[0][0]) activeParameters[paramNr] = value = 0;
+		mixer_setOutputGainDb((uint8_t)(value * 2));
+		break;
 	case PAR_TRIG_GATE_MODE:		// GOLEM 2: CV5 mode (the stock gate mode was not used on the module)
 		if(value >= GOLEM_CV5_NUM_MODES) activeParameters[paramNr] = value = GOLEM_CV5_CV;
 		golemClock_cv5Mode = value;

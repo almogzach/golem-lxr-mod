@@ -49,6 +49,7 @@
 #define MENU_SAVER_TIME		30	// GOLEM 2
 #define MENU_BEAT_VOICE		31	// GOLEM 2
 #define MENU_CV5_MODE		32	// GOLEM 2
+#define MENU_OUT_GAIN		33	// GOLEM 2
 
 //-----------------------------------------------------------------
 // Shared texts. Reduce mem usage by pooling common text
@@ -194,6 +195,18 @@ const char cv5ModeNames[][4] =
 	{"1pq"},
 	{"4pq"},
 	{"24p"},
+};
+// GOLEM 2: output level (global PAR_PRESCALER_CLOCK_OUT2) in dB, with a soft limiter above 0 dB
+const char outGainNames[][4] =
+{
+	{7},
+	{"0dB"},
+	{"+2"},
+	{"+4"},
+	{"+6"},
+	{"+8"},
+	{"+10"},
+	{"+12"},
 };
 //-----------------------------------------------------------------
 const char ratioNames[][4] =
@@ -573,6 +586,7 @@ const char shortNames[][4]  =
 	{"tim"},	// GOLEM 2: screensaver time
 	{"bt"},		// GOLEM 2: beat voice
 	{"cv5"},	// GOLEM 2: CV5 mode
+	{"out"},	// GOLEM 2: output level
 
 };
 //-----------------------------------------------------------------
@@ -716,6 +730,7 @@ const char longNames[][16] =
 	{"SaverTim"},	// GOLEM 2
 	{"BeatVoic"},	// GOLEM 2
 	{"CV5 Mode"},	// GOLEM 2
+	{"OutLevel"},	// GOLEM 2
 };
 
 

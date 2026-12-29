@@ -44,6 +44,7 @@ enum
 };
 
 void mixer_init();
+void mixer_setOutputGainDb(uint8_t db);	// GOLEM 2: output level, 0..12 dB with a soft limiter
 void  mixer_calcNextSampleBlock(int16_t* output,int16_t* output2);
 
 #endif /* MIXER_H_ */

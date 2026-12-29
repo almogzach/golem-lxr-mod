@@ -285,6 +285,7 @@ enum NamesEnum
 	TEXT_SAVER_TIME,	// GOLEM 2: screensaver time
 	TEXT_BEAT_VOICE,	// GOLEM 2: voice that gives the tempo
 	TEXT_CV5_MODE,		// GOLEM 2: CV5 as CV or clock
+	TEXT_OUT_GAIN,		// GOLEM 2: output level
 
 
 	NUM_NAMES
@@ -407,6 +408,7 @@ enum shortNamesEnum
 	SHORT_SAVER_TIME,	// GOLEM 2
 	SHORT_BEAT_VOICE,	// GOLEM 2
 	SHORT_CV5_MODE,		// GOLEM 2
+	SHORT_OUT_GAIN,		// GOLEM 2
 
 	
 };
@@ -548,7 +550,8 @@ enum longNamesEnum
 	LONG_VEL_PITCH,		// GOLEM 2
 	LONG_SAVER_TIME,	// GOLEM 2
 	LONG_BEAT_VOICE,	// GOLEM 2
-	LONG_CV5_MODE		// GOLEM 2
+	LONG_CV5_MODE,		// GOLEM 2
+	LONG_OUT_GAIN		// GOLEM 2
 	
 };
 

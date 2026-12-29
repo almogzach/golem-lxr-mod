@@ -257,6 +257,7 @@ Global settings page (hold shift and press Load/Save):
 | `tim` | Screensaver time | `2m` (default), `5m`, `10m`, `10s`, `30s`, `1m` |
 | `bt` | Beat voice | `1`-`7`: the voice whose hits give the tempo when there is no clock (default 1) |
 | `cv5` | CV5 mode | `cv` (stock, default), `1pq`, `4pq`, `24p`: clock with 1, 4 or 24 pulses per quarter note |
+| `out` | Output level | `0dB` (stock, default) to `+12` in 2 dB steps, on all four outputs. Above 0 dB a soft limiter rounds off peaks that would pass full scale (linear up to 70 % of full scale) |
 
 Scenes:
 

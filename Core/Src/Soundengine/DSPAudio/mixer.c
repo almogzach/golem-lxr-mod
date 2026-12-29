@@ -266,6 +266,32 @@ static inline void mixer_moveDataToOutput(uint8_t dest, const float panL, const 
 }
 #endif
 //-----------------------------------------------------------------------
+#include <math.h>
+// GOLEM 2: output level. Above 0 dB the signal is raised and a soft limiter rounds off what would
+// pass full scale: linear up to 0.7 of full scale, then bends smoothly towards full scale.
+static float mixer_outGain = 1.f;
+void mixer_setOutputGainDb(uint8_t db)
+{
+	mixer_outGain = powf(10.f, db / 20.f);
+}
+__attribute__((noinline)) static void mixer_applyOutputGain(int16_t* buf)
+{
+	const float g = mixer_outGain * (1.f / 32768.f);
+	const float knee = 0.7f, range = 1.f - knee;
+	for(uint32_t i=0;i<OUTPUT_DMA_SIZE*2;i++)
+	{
+		float x = buf[i] * g;
+		const float a = fabsf(x);
+		if(a > knee)
+		{
+			const float s = (a - knee) / range;
+			const float y = knee + range * s / (1.f + s);
+			x = x < 0 ? -y : y;
+		}
+		buf[i] = (int16_t)__SSAT((int32_t)(x * 32767.f), 16);
+	}
+}
+
 #if 0
 static float fastTanh(float var)
 {
@@ -805,6 +831,13 @@ IN_ITCM_RAM void mixer_calcNextSampleBlock(int16_t* output,int16_t* output2)
 
 	// GOLEM 2: FX bus with sends
 	mixer_processFx(fxBusData, sendData, &output[pos],&output[pos+1],&output2[pos],&output2[pos+1]);
+
+	// GOLEM 2: output level (global setting), all four outputs
+	if(mixer_outGain > 1.f)
+	{
+		mixer_applyOutputGain(output);
+		mixer_applyOutputGain(output2);
+	}
 /*
 	if(activeParameters[UNUSED_PAR_GLO_SAT])
 	{
