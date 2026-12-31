@@ -31,7 +31,8 @@
 #define ROTATE_BEATS 24
 /** the golem walks between these x positions */
 #define GOLEM_X_MIN 35	// cell boundaries (multiples of 5)
-#define GOLEM_X_MAX 70
+#define GOLEM_X_MAX 60	// the alien (10 wide) stays left of the tempo
+#define TEMPO_X 70		// "120 BPM" in the last 6 cells
 #define CELL 5			// the OLED's pixel cells are 5 columns wide
 
 //===================================================================================
@@ -458,7 +459,13 @@ static void drawTempo(GolemFrame fb)
 		if(n >= 100) { b[0] = (char)('0' + n/100); b[1] = (char)('0' + (n/10)%10); b[2] = (char)('0' + n%10); b[3] = 0; }
 		else { b[0] = (char)('0' + n/10); b[1] = (char)('0' + n%10); b[2] = 0; }
 	}
-	text5(fb, b, W - text5Width(b, 1), 0, 1);
+	// small 3x5 letters, one per cell, in the last 6 cells: the number left in its cells and
+	// "BPM" right in its cells, so the widest space falls between the two words
+	const int n = (int)strlen(b);
+	for(int i=0;i<n;i++) { const char c[2] = {b[i], 0}; text(fb, c, TEMPO_X + (3 - n + i)*CELL, 1, 1, 0); }
+	text(fb, "B", TEMPO_X + 3*CELL + 2, 1, 1, 0);
+	text(fb, "P", TEMPO_X + 4*CELL + 2, 1, 1, 0);
+	text(fb, "M", TEMPO_X + 5*CELL + 2, 1, 1, 0);
 }
 
 static void sceneGolem(GolemFrame fb, uint32_t now, char* kit)
