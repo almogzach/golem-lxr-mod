@@ -69,6 +69,8 @@ extern uint8_t lcd_process_display_interrupt;
 ////////////////////////////////////////////////////////////////////////////////
 // Initialisierung: muss ganz am Anfang des Programms aufgerufen werden.
 void lcd_init( void );
+// GOLEM 2: lcd_init's soft reset and set-up again (no boot wait), idle() runs while it waits
+void lcd_reinit( void (*idle)(void) );
  
 
 ////////////////////////////////////////////////////////////////////////////////

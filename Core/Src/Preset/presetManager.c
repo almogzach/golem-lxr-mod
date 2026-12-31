@@ -30,8 +30,7 @@
 #include "Soundengine/MIDI/MidiParser.h"
 //#include "Soundengine/Sequencer/sequencer.h"
 #include "Soundengine/Soundengine.h"
-#include "Soundengine/FxBus2.h"	// MODIFIED: FX bus B
-#include "menu/randomizer.h"	// MODIFIED: per-voice morph (voice parameter lists)
+#include "Soundengine/GolemParams.h"	// GOLEM 2
 
 FRESULT preset_savePatternSD(uint8_t presetNr);
 //FRESULT preset_loadPatternSD(uint8_t presetNr);
@@ -210,6 +209,7 @@ FRESULT preset_LoadTmpKit()
 	}
 
 	menu_selectedPresetNr[SAVE_TYPE_KIT] = kitNr;
+	menu_loadedPresetNr[CURRENT_KIT] = kitNr;	// GOLEM 2: the load page marks the loaded kit
 
 
 	//read the file content
@@ -528,6 +528,9 @@ void preset_init(uint8_t presetNr)
 			para[PAR_TARGET_LFO1+i] = 0;
 	}
 
+	// GOLEM 2: give the init kit its own open hat (copy of the shared hat)
+	golem_upgradeKit(para);
+
 	//copy parameters to edit buffer
 	memcpy(activeParameters, mainParameters[presetNr], sizeof(uint8_t) * END_OF_SOUND_PARAMETERS);
 	preset_sendDrumsetParameters();
@@ -568,7 +571,7 @@ static void preset_writeDrumsetData(uint8_t presetNr, uint8_t isMorph)
 #else
 
 			//Do not morph audio routing
-			if((i >= PAR_AUDIO_OUT1) && (i <= PAR_AUDIO_OUT6)) //morph_index++;
+			if(((i >= PAR_AUDIO_OUT1) && (i <= PAR_AUDIO_OUT6)) || golem_isMorphExcluded(i)) // GOLEM 2: also voice 7 routing/choke
 			{
 				//always use source kit (morph = 0) for audio routing
 				//morph = 0;
@@ -617,8 +620,8 @@ void preset_loadDrumsetRam(uint8_t presetNr, uint8_t isMorph, uint8_t sendImmedi
 		{
 			//load everything but CV routing
 			memcpy(activeParameters, mainParameters[presetNr], sizeof(uint8_t) * PAR_CV_DEST_1);
-			// MODIFIED: FX bus B and voice 7 settings are stored after the CV routing but belong to the kit
-			memcpy(&activeParameters[PAR_FX2_TYPE], &mainParameters[presetNr][PAR_FX2_TYPE], sizeof(uint8_t) * (END_OF_SOUND_PARAMETERS - PAR_FX2_TYPE));
+			// GOLEM 2: voice 7 and FX send settings are stored after the CV routing but belong to the kit
+			memcpy(&activeParameters[GOLEM_FIRST_PARAM], &mainParameters[presetNr][GOLEM_FIRST_PARAM], sizeof(uint8_t) * (GOLEM_LAST_PARAM - GOLEM_FIRST_PARAM + 1));
 
 
 		}
@@ -670,7 +673,7 @@ void preset_saveDrumsetRam(uint8_t presetNr, uint8_t isMorph)
 
 #else
 			//Do not morph audio routing
-			if((i >= PAR_AUDIO_OUT1) && (i <= PAR_AUDIO_OUT6)) //morph_index++;
+			if(((i >= PAR_AUDIO_OUT1) && (i <= PAR_AUDIO_OUT6)) || golem_isMorphExcluded(i)) // GOLEM 2: also voice 7 routing/choke
 			{
 				//always use source kit (morph = 0) for audio routing
 				//morph = 0;
@@ -877,9 +880,10 @@ void preset_loadDefaultGlobals()
 	activeParameters[PAR_CV_SAVE] = 0;
 	activeParameters[PAR_FOLLOW] = 0;
 
-	activeParameters[PAR_QUANTISATION] = 0;
+	activeParameters[PAR_QUANTISATION] = 0;	// GOLEM 2: screensaver time 2 min
+	activeParameters[PAR_MIDI_MODE] = 0;	// GOLEM 2: beat voice 1
 
-	activeParameters[PAR_SCREENSAVER_ON_OFF] = 1;
+	activeParameters[PAR_SCREENSAVER_ON_OFF] = 1;	// GOLEM 2: all scenes
 
 	activeParameters[PAR_MIDI_ROUTING] = 0;
 	activeParameters[PAR_MIDI_FILT_TX] = 15;	//all
@@ -888,7 +892,7 @@ void preset_loadDefaultGlobals()
 	activeParameters[PAR_PRESCALER_CLOCK_IN] = 0; //all
 	activeParameters[PAR_PRESCALER_CLOCK_OUT1] = 0; //all
 	activeParameters[PAR_PRESCALER_CLOCK_OUT2] = 0; //all
-	activeParameters[PAR_TRIG_GATE_MODE] = 0; //all
+	activeParameters[PAR_TRIG_GATE_MODE] = 0; // GOLEM 2: CV5 is a CV
 
 	activeParameters[PAR_BAR_RESET_MODE] = 1; //all
 	activeParameters[PAR_MIDI_CHAN_GLOBAL] = 0; //all
@@ -989,7 +993,9 @@ static FRESULT preset_readDrumsetData(uint8_t presetNr)
 				para[PAR_TARGET_LFO1+i] = 0;
 		}
 
-
+		// GOLEM 2: kits saved without voice 7 get a copy of the shared hat as open hat,
+		// so they sound as before and morphing between old and new kits works
+		golem_upgradeKit(para);
 	}
 
 	return res;
@@ -1171,7 +1177,7 @@ IN_ITCM_RAM void preset_sendDrumsetParametersImmediate()
 
 
 			}
-			else if (morph_index <= 255 )
+			else if (paramNumber <= 255 )	// GOLEM 2: was morph_index, which skipped every parameter 128-255 once a morph had run
 			{
 				msg.status = CC_2;
 				msg.data1 = paramNumber-128; //stupid offset only in CC not CC2
@@ -1189,10 +1195,8 @@ IN_ITCM_RAM void preset_sendDrumsetParametersImmediate()
 			soundengine_process();
 		}
 
-		// MODIFIED: FX bus B parameters are above 255, apply them directly
-		FxBus2_loadFromParameters(activeParameters);
-	// MODIFIED: separate open hi-hat voice 7 (also upgrades kits saved before it existed)
-	midiParser_applyHihat7Params(activeParameters);
+		// GOLEM 2: voice 7 and FX send parameters are above 255, apply them directly
+		golem_applyKitParams(activeParameters);
 }
 //----------------------------------------------------
 // send loaded parameters to back
@@ -1228,15 +1232,15 @@ void preset_sendDrumsetParameters()
 		modNode_setDestination(&cvModulators[i], value);
 	}
 
+	// GOLEM 2: apply voice 7 and FX send right away (the morph below sends them again, morphed)
+	golem_applyKitParams(activeParameters);
+
 	// todo will this morph (and fuck up) our modulation targets?
 	// send parameters (possibly combined with morph parameters) to back
 	preset_morph(activeParameters[PAR_MORPH], 1);
 
-	// MODIFIED: FX bus B parameters are above 255, which the send loop above skips,
-	// so apply them directly
-	FxBus2_loadFromParameters(activeParameters);
-	// MODIFIED: separate open hi-hat voice 7 (also upgrades kits saved before it existed)
-	midiParser_applyHihat7Params(activeParameters);
+
+
 }
 //----------------------------------------------------
 /*
@@ -1991,11 +1995,25 @@ void preset_morph_tick()
 	if(morph_state)
 	{
 
+		uint8_t morph;
+
+		//Do not morph audio routing
+		if((morph_index >= PAR_AUDIO_OUT1) && (morph_index <= PAR_AUDIO_OUT6)) //morph_index++;
+		{
+			//always use source kit (morph = 0) for audio routing
+			morph = 0;
+		}
+		else
+		{
+			//morph = activeParameters[PAR_MORPH];
+			morph = preset_morphValue;
+		}
+
 		static MidiMsg msg = {0,0,0, {0,0,0}};
 
-		// MODIFIED: preset_getMorphValue() leaves routing alone and, when a morph voice is
-		// selected, only morphs that voice's parameters
-		const uint8_t val = preset_getMorphValue(morph_index, preset_morphValue);
+
+		//const uint8_t val = interpolate(activeParameters[morph_index],morphParameters[morph_index],morph);
+		const uint8_t val = interpolate(activeParameters[morph_index],mainParameters[activeParameters[PAR_MORPH_TARGET]][morph_index],morph);
 
 
 		if(morph_index < 128)
@@ -2030,12 +2048,12 @@ void preset_morph_tick()
 			midiParser_ccHandler(msg,1, 0, 0.f);
 
 		}
-		else if ((morph_index >= PAR_HH7_COARSE) && (morph_index <= PAR_HH7_CHOKE))
+		else if(golem_isGolemParam(morph_index))
 		{
-			// MODIFIED: voice 7 (separate open hi-hat) parameters live above 255
+			// GOLEM 2: voice 7 and FX send parameters live above 255 (CC3)
 			msg.status = MIDI_CC3;
 			msg.data1 = (uint8_t)(morph_index - 255);
-			msg.data2 = val;
+			msg.data2 = golem_isMorphExcluded(morph_index) ? activeParameters[morph_index] : val;
 			midiParser_ccHandler(msg,1, 0, 0.f);
 		}
 		else
@@ -2050,6 +2068,17 @@ void preset_morph_tick()
 			//finished morphing
 			morph_state = 0;
 		}
+	}
+}
+//----------------------------------------------------
+// GOLEM 2: apply the whole morph now instead of one parameter per audio block
+void preset_morphNow(uint8_t morph)
+{
+	preset_morph(morph, 1);
+	while(morph_state)
+	{
+		preset_morph_tick();
+		soundengine_process();
 	}
 }
 //----------------------------------------------------
@@ -2110,14 +2139,7 @@ void preset_morph(uint8_t morph, uint8_t forceResetIndex)
 //----------------------------------------------------
 uint8_t preset_getMorphValue(uint16_t index, uint8_t morph)
 {
-	// MODIFIED: per-voice morph. Parameters outside the selected morph voice (and routing)
-	// keep the current kit's value.
-	const uint8_t target = activeParameters[PAR_MORPH_TARGET];
-	if(!voiceParams_isMorphed(index, mainParameters[target][PAR_HH7_VALID] != 0))
-	{
-		morph = 0;
-	}
-	return interpolate(activeParameters[index],mainParameters[target][index],morph);
+	return interpolate(activeParameters[index],mainParameters[activeParameters[PAR_MORPH_TARGET]][index],morph);
 };
 //----------------------------------------------------
 #if !EURORACK_MODULE

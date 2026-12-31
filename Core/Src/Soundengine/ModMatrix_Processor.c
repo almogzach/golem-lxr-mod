@@ -22,6 +22,7 @@
 #include "Soundengine/DSPAudio/Snare.h"
 #include "Soundengine/DSPAudio/HiHat.h"
 #include <Soundengine/TriggerProcessor.h>
+#include "Soundengine/GolemClock.h"	// GOLEM 2
 
 INDTCMZ ModulationNode cvModulators[NUM_MOD_SLOTS];
 
@@ -52,6 +53,8 @@ void CV_process()
 		case 3: //{"cv4"},
 		case 4: //{"cv5"},
 			cv = adc_getCvValue(activeParameters[PAR_CV_SRC_1 + i]);
+			// GOLEM 2: CV5 used as a clock input is not a modulation source
+			if(activeParameters[PAR_CV_SRC_1 + i] == 4 && golemClock_cv5IsClock()) cv = 0;
 
 			break;
 
@@ -104,5 +107,6 @@ void CV_process()
 
 float CV_getBpm()
 {
- return 0.f;
+	// GOLEM 2: tempo from the CV5 clock or from the beat voice (0 = none: LFOs run free)
+	return golemClock_bpm();
 }

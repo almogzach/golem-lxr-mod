@@ -52,6 +52,10 @@ static uint8_t btnTimer;
 static uint8_t btnStableCount;
 static uint8_t btnRawLast = 1;    /* 1 = released (input pulled high) */
 static volatile uint8_t btnPressed;
+/* GOLEM 2: set when a press is accepted, cleared when the main loop has seen it.
+ * The main loop only samples the button level, so a short press that starts and
+ * ends while the loop is busy (SD card, kit load) would otherwise be lost. */
+static volatile uint8_t btnClickPending;
 
 static uint8_t readPhases(void)
 {
@@ -108,7 +112,10 @@ static void sampleButton(void)
 	else if (btnStableCount < BUTTON_STABLE_SAMPLES)
 	{
 		if (++btnStableCount == BUTTON_STABLE_SAMPLES)
+		{
 			btnPressed = (uint8_t)(raw == 0);  /* active low */
+			if (btnPressed) btnClickPending = 1;
+		}
 	}
 }
 
@@ -142,5 +149,11 @@ int8_t encode_read4(void)
 
 uint8_t encode_readButton(void)
 {
-	return btnPressed;
+	/* GOLEM 2: report a press the main loop missed once, so it still counts as a click */
+	if (btnPressed || btnClickPending)
+	{
+		btnClickPending = 0;
+		return 1;
+	}
+	return 0;
 }

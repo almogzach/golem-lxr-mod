@@ -61,6 +61,7 @@ typedef struct OscStruct
 	uint16_t	midiFreq;  //upper 8 bit coarse, lower 8 bit fine -> the sound edit freq offset
 	uint8_t baseNote;		// the last played midi note
 	uint32_t startPhase;		// the OSC is reset to this phase on retrigger
+	uint8_t sampleVoice;		// GOLEM 2: voice (0..6) whose sample list and start/length this osc uses
 } OscInfo;
 //-----------------------------------------------------------
 

@@ -109,6 +109,8 @@ FRESULT preset_loadPatternRAM(uint8_t presetNr);
 /** morph pattern linear to �pattern buffer 2*/
 void preset_morph(uint8_t morph, uint8_t forceResetIndex);
 void preset_morph_tick(); //handler for non blocking morph
+// GOLEM 2: run a whole morph at once (after a kit load, so the morphed kit is heard right away)
+void preset_morphNow(uint8_t morph);
 uint8_t preset_getMorphValue(uint16_t index, uint8_t morph);
 void preset_sendDrumsetParameters();
 void preset_sendDrumsetParametersImmediate();

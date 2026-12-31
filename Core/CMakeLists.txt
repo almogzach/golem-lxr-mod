@@ -50,8 +50,8 @@ add_library(lxr_ui OBJECT
     Src/Parameters.c
     Src/menu/Cc2Text.c
     Src/menu/menu.c
-    Src/menu/randomizer.c
     Src/menu/screensaver.c
+    Src/menu/golemScreen.c
 )
 
 # Kit/project storage on the SD card.
@@ -78,6 +78,7 @@ add_library(lxr_dsp OBJECT
     Src/Soundengine/DSPAudio/random.c
     Src/Soundengine/DSPAudio/ResonantFilter.c
     Src/Soundengine/DSPAudio/Samples.c
+    Src/Soundengine/DSPAudio/UserSamples.c
     Src/Soundengine/DSPAudio/SlopeEg2.c
     Src/Soundengine/DSPAudio/snapEg.c
     Src/Soundengine/DSPAudio/Snare.c
@@ -105,7 +106,8 @@ add_library(lxr_engine OBJECT
     Src/Soundengine/cs4344_cs5343.c
     Src/Soundengine/FIFO.c
     Src/Soundengine/FxBus.c
-    Src/Soundengine/FxBus2.c
+    Src/Soundengine/GolemParams.c
+    Src/Soundengine/GolemClock.c
     Src/Soundengine/ModMatrix_Processor.c
     Src/Soundengine/Soundengine.c
     Src/Soundengine/TriggerProcessor.c

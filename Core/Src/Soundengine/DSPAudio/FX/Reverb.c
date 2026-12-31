@@ -443,9 +443,18 @@ void Reverb_process(Reverb *r, int16_t *fxBuffer,int16_t* outL, int16_t* outR, u
 			//int16_t wet2 =  __SSAT(out*32768, 16);
 			//int16_t dw = fxBuffer[i] + __SSAT((wet - fxBuffer[i]) * dryWet,16);
 
-			x = __PKHBT(fxBuffer[idx1] + __SSAT((wet - fxBuffer[idx1]) * dryWet,16), fxBuffer[idx2] + __SSAT((wet - fxBuffer[idx2]) * dryWet,16), 16);
-			//LERP dryWet
-			*stereoOut = __QADD16(*stereoOut, x);
+			if(channels == 2)
+			{
+				x = __PKHBT(fxBuffer[idx1] + __SSAT((wet - fxBuffer[idx1]) * dryWet,16), fxBuffer[idx2] + __SSAT((wet - fxBuffer[idx2]) * dryWet,16), 16);
+				//LERP dryWet
+				*stereoOut = __QADD16(*stereoOut, x);
+			}
+			else
+			{
+				// GOLEM 2: mono output (FX routed to one jack) - only touch that jack, like the other effects
+				int16_t* o = (int16_t*)stereoOut;
+				*o = __QADD16(*o, fxBuffer[idx1] + __SSAT((wet - fxBuffer[idx1]) * dryWet,16));
+			}
 			stereoOut++;
 	}
 }

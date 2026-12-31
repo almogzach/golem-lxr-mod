@@ -75,6 +75,8 @@ typedef struct HiHatStruct
 	float cvFreq;
 
 	float velocity; //last accent value
+	float veloPitchAmount;	// GOLEM 2: 0..1, soft hits up to 12 semitones lower
+	float veloPitch;		// GOLEM 2: pitch factor of the current hit
 
 } HiHatVoice;
 
@@ -93,11 +95,12 @@ void HiHat_calcAsync();
 //-0.5 = left 0=both max 0.5=right*/
 void HiHat_setPan(const uint8_t pan);
 
-// MODIFIED: separate open hi-hat voice (voice 7).
-// Voice 6 (closed) uses hatVoice, voice 7 (open) uses hatVoice2 with its own
-// complete sound. HiHat_trigger() routes isOpen=1 to hatVoice2.
+// GOLEM 2: separate open hi-hat voice (voice 7).
+// Voice 6 (closed) uses hatVoice, voice 7 (open) uses hatVoice2 with its own complete sound.
+// HiHat_trigger() routes isOpen=1 to hatVoice2. With hatVoice2_choke on, a closed hat
+// fades out a ringing open hat.
 extern HiHatVoice hatVoice2;
-extern uint8_t hatVoice2_choke;	/**< 1: a closed hat (voice 6) cuts the open hat (voice 7) */
+extern uint8_t hatVoice2_choke;	/**< 1: a closed hat (voice 6) chokes the open hat (voice 7) */
 void HiHat2_calcSyncBlock(int16_t* buf, const uint8_t size);
 void HiHat2_setPan(const uint8_t pan);
 

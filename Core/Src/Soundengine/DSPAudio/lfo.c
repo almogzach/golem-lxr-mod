@@ -119,15 +119,14 @@ void lfo_calcNextValue(Lfo* lfo)
 //-------------------------------------------------------------
 IN_ITCM_RAM uint32_t lfo_calcPhaseInc(float freq, uint8_t sync)
 {
-	//if(sync==0)//no sync
-	if(1) //we have no sync yet in eurorack
+	// GOLEM 2: clock sync works when there is a tempo (CV5 clock, or the beat voice)
+	float bpm = sync ? CV_getBpm() : 0.f;
+	if(bpm <= 0.f)
 	{
 		return freq/(LFO_SR) * 0xffffffff;
 	}
 
 	//sync is on
-
-	float bpm =  CV_getBpm();
 
 	float tempoAsFrequency = bpm > 0.0 ? bpm / 60.f /4: 0.0f; //bpm/60 = beat duration /4 = bar duration
 

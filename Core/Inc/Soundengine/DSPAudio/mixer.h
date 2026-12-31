@@ -26,9 +26,11 @@ extern float mixer_decimation_rate[7];		/**<sets the sample rate decimation. 0..
 #endif
 
 extern uint8_t mixer_audioRouting[6];
-// MODIFIED: voice 7 (separate open hi-hat)
+
+// GOLEM 2: open hi-hat (voice 7) routing and sample rate, FX send per voice (0..1, voices 1-7)
 extern uint8_t mixer_audioRouting7;
 extern float mixer_decimation_rate7;
+extern float mixer_fxSend[7];
 
 enum
 {
@@ -39,10 +41,10 @@ enum
 	MIXER_ROUTING_DAC2_L,
 	MIXER_ROUTING_DAC2_R,
 	MIXER_ROUTING_FX_BUS,
-	MIXER_ROUTING_FX_BUS2,	// MODIFIED: second FX bus (FX B)
 };
 
 void mixer_init();
+void mixer_setOutputGainDb(uint8_t db);	// GOLEM 2: output level, 0..12 dB with a soft limiter
 void  mixer_calcNextSampleBlock(int16_t* output,int16_t* output2);
 
 #endif /* MIXER_H_ */
