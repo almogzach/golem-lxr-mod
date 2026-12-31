@@ -30,8 +30,9 @@
  *  every 48 beats, so 24 gives the 2 scenes 24 beats each) */
 #define ROTATE_BEATS 24
 /** the golem walks between these x positions */
-#define GOLEM_X_MIN 33
-#define GOLEM_X_MAX 71
+#define GOLEM_X_MIN 35	// cell boundaries (multiples of 5)
+#define GOLEM_X_MAX 70
+#define CELL 5			// the OLED's pixel cells are 5 columns wide
 
 //===================================================================================
 // drawing
@@ -149,10 +150,10 @@ static void alienGlyph(uint8_t g[5], char ch, uint8_t v)
 		g[c] = col; g[4-c] = col;
 	}
 }
-static int text5Width(const char* s, int scale) { int n = (int)strlen(s); return n ? n*6*scale - scale : 0; }
+static int text5Width(const char* s, int scale) { int n = (int)strlen(s); return n*CELL*scale; }	// one letter per cell: the cell gaps space them
 static void text5(GolemFrame fb, const char* s, int x, int y, int scale)
 {
-	for(; *s; s++, x += 6*scale) glyph5x7(fb, font5x7[fontIndex(*s)], x, y, scale);
+	for(; *s; s++, x += CELL*scale) glyph5x7(fb, font5x7[fontIndex(*s)], x, y, scale);
 }
 
 // --- the kit name in alien letters, decoded into real ones for a while on the snare ---
@@ -186,7 +187,7 @@ static void drawName(GolemFrame fb, const char* s, int x, int y, uint32_t now)
 {
 	const int n = (int)strlen(s);
 	if(decodeOn && (now - decodeStart) > (uint32_t)(2*n*DECODE_STEP_MS + 2*DECODE_SCRAMBLE_MS + DECODE_HOLD_MS)) { decodeOn = 0; decodeEnd = now ? now : 1; }
-	for(int i=0;i<n;i++, x += 6)
+	for(int i=0;i<n;i++, x += CELL)
 	{
 		const int st = decodeState(now, i, n);
 		if(s[i] == ' ' && st != 1) continue;
@@ -214,53 +215,84 @@ static void line(GolemFrame fb, int x0, int y0, int x1, int y1)
 //===================================================================================
 // sprites: the golem, 9 x 13
 //===================================================================================
-static const char* const golemStand[13] = {
-	"...###...",
-	"..#####..",
-	".#######.",
-	"#..###..#",
-	"#...#...#",
-	"##..#..##",
-	".#######.",
-	"..#####..",
-	"....#....",
-	"..#####..",
-	".#.###.#.",
-	"...#.#...",
-	"..##.##..",
+// The OLED is a character display: its pixels sit in 5 x 8 cells with dark gaps between them
+// (after every 5th column and between the two rows). The alien is 10 x 16, exactly 2 x 2 cells,
+// and always stands on a cell boundary: the vertical gap runs between the eyes and down the middle,
+// the horizontal one at the neck.
+static const char* const golemStand[16] = {
+	"...####...",
+	"..######..",
+	".########.",
+	"#..####..#",
+	"#...##...#",
+	"##..##..##",
+	".########.",
+	"..######..",
+	"....##....",
+	"..######..",
+	".#.####.#.",
+	".#.####.#.",
+	"...####...",
+	"...#..#...",
+	"...#..#...",
+	"..##..##..",
 };
-static const char* const golemArmsUp[13] = {
-	"...###...",
-	"..#####..",
-	".#######.",
-	"#..###..#",
-	"#...#...#",
-	"##..#..##",
-	"#.#####.#",
-	"#..###..#",
-	".#..#..#.",
-	"..#####..",
-	"...###...",
-	"...#.#...",
-	"..##.##..",
+static const char* const golemStep[16] = {
+	"...####...",
+	"..######..",
+	".########.",
+	"#..####..#",
+	"#...##...#",
+	"##..##..##",
+	".########.",
+	"..######..",
+	"....##....",
+	"..######..",
+	".#.####.#.",
+	".#.####.#.",
+	"...####...",
+	"...#..#...",
+	"..#....#..",
+	".##....##.",
 };
-static const char* const golemStep[13] = {
-	"...###...",
-	"..#####..",
-	".#######.",
-	"#..###..#",
-	"#...#...#",
-	"##..#..##",
-	".#######.",
-	"..#####..",
-	"....#....",
-	"..#####..",
-	".#.###.#.",
-	"...#..#..",
-	"..##..##.",
+static const char* const golemArmsUp[16] = {
+	"...####...",
+	"..######..",
+	".########.",
+	"#..####..#",
+	"#...##...#",
+	"##..##..##",
+	".########.",
+	"..######..",
+	"#...##...#",
+	".########.",
+	"...####...",
+	"...####...",
+	"...####...",
+	"...#..#...",
+	"...#..#...",
+	"..##..##..",
+};
+static const char* const golemSquash[16] = {
+	"...####...",
+	"..######..",
+	".########.",
+	"#..####..#",
+	"#...##...#",
+	"##..##..##",
+	".########.",
+	"..######..",
+	"....##....",
+	".########.",
+	"#..####..#",
+	"...####...",
+	"..#....#..",
+	".#......#.",
+	".#......#.",
+	"##......##",
 };
 /** blink: the big slanted eyes (rows 3 to 5) closed to slits */
-static const char* const eyesClosed[3] = {"#########", "#..###..#", "#########"};
+static const char* const eyesClosed[3] = {"##########", "#..####..#", "##########"};
 
 //===================================================================================
 // state
@@ -439,9 +471,10 @@ static void sceneGolem(GolemFrame fb, uint32_t now, char* kit)
 		{
 			lastBeatIdx = beatIdx;
 			stepFrame ^= 1;
-			golemX += golemDir * 3;
+			golemX += golemDir * CELL;	// one cell per beat, so the cell gaps never cut the face
 			// walk between the kit name (top left) and the tempo (top right)
-			const int xMin = text5Width(kit, 1) + 3 > GOLEM_X_MIN ? text5Width(kit, 1) + 3 : GOLEM_X_MIN;
+			const int nameEnd = ((text5Width(kit, 1) + CELL) / CELL) * CELL + CELL;
+			const int xMin = nameEnd > GOLEM_X_MIN ? nameEnd : GOLEM_X_MIN;
 			if(golemX > GOLEM_X_MAX) { golemX = (float)GOLEM_X_MAX; golemDir = -1; }
 			if(golemX < xMin) { golemX = (float)xMin; golemDir = 1; }
 		}
@@ -465,28 +498,15 @@ static void sceneGolem(GolemFrame fb, uint32_t now, char* kit)
 	drawTempo(fb);
 	drawParticles(fb, now);
 
-	// the golem: bob on the off-beat, squash on the kick, arms up on the snare
-	const int squash = now < squashUntil;
-	const float half = tempoMs > 0 ? beatPos - floorf(beatPos) : 0;
-	const int bob = (tempoMs > 0 && half > 0.45f && half < 0.8f) ? -1 : 0;
-	const int y = 2 + bob + squash;
-	const int x = (int)golemX;
-	const char* const* body = now < armsUpUntil ? golemArmsUp : (stepFrame ? golemStep : golemStand);
+	// the alien: squats on the kick, arms up on the snare; always on a cell boundary
+	const int y = 0;
+	const int x = ((int)golemX / CELL) * CELL;
+	const char* const* body = now < squashUntil ? golemSquash : (now < armsUpUntil ? golemArmsUp : (stepFrame ? golemStep : golemStand));
 	const int flip = golemDir < 0;
-	if(squash)
-	{
-		// rows 0..9 one pixel lower, short legs
-		sprite(fb, body, 9, 10, x, y, flip, 1);
-		static const char* const legs[2] = {"..##.##..", ".##...##."};
-		sprite(fb, legs, 9, 2, x, y + 10, flip, 1);
-	}
-	else
-	{
-		sprite(fb, body, 9, 13, x, y, flip, 1);
-	}
+	sprite(fb, body, 10, 16, x, y, flip, 1);
 	if(now < blinkUntil && body != golemArmsUp)
 	{
-		sprite(fb, eyesClosed, 9, 3, x, y + 3, flip, 1);
+		sprite(fb, eyesClosed, 10, 3, x, y + 3, flip, 1);
 	}
 	if(now < wakeUntil) text(fb, "!", x + 10, y - 1, 1, 0);
 }
@@ -495,13 +515,13 @@ static void sceneIdle(GolemFrame fb, uint32_t now, char* kit)
 {
 	// swap sides every minute so the OLED does not burn in
 	const int left = ((now / 60000u) & 1) == 0;
-	const int scale = text5Width(kit, 2) <= W - 26 ? 2 : 1;
-	const int nameW = text5Width(kit, scale);
-	const int nameX = left ? 2 : W - 2 - nameW;
-	text5(fb, kit, nameX, scale == 2 ? 1 : 5, scale);
+	// the name in the top row of cells, one letter per cell (big letters would be cut by the gaps)
+	const int nameW = text5Width(kit, 1);
+	const int nameX = left ? 0 : W - nameW;
+	text5(fb, kit, nameX, 0, 1);
 
-	// the golem on its back (head to the right): one knee up, a hand behind the head, breathing
-	const int gx = left ? W - 22 : 2;
+	// the golem on its back (head to the right) in the bottom row of cells: one knee up, breathing
+	const int gx = left ? W - 25 : 0;
 	const int breath = ((now / 1100u) & 1);
 	for(int x=0;x<W;x++) if((x & 3) == 0) px(fb, x, 15, 1);
 	rect(fb, gx + 5, 12, 8, 3, 1);				// thin body
@@ -596,7 +616,7 @@ static float lerpf(float a, float b, float t) { return a + (b - a) * (t < 0 ? 0 
 static void drawBeamedAlien(GolemFrame fb, int x, int y, uint32_t now, int shimmer)
 {
 	GolemFrame tmp; memset(tmp, 0, sizeof tmp);
-	sprite(tmp, golemStand, 9, 13, x, y, 0, 0);
+	sprite(tmp, golemStand, 10, 16, x, y, 0, 0);
 	for(int r=0;r<2;r++) for(int c=0;c<W;c++)
 	{
 		uint8_t b = tmp[r][c];
@@ -611,7 +631,7 @@ static void sceneIntro(GolemFrame fb, uint32_t now, uint32_t t, const char* kit)
 {
 	drawGround(fb);
 	drawName(fb, kit, 0, 0, now);
-	const int cx = alienX + 4;
+	const int cx = alienX + 5;
 	if(t < 500)
 	{
 		drawSaucer(fb, (int)lerpf((float)(W + 8), (float)cx, t / 500.f), 0, now);
@@ -621,13 +641,13 @@ static void sceneIntro(GolemFrame fb, uint32_t now, uint32_t t, const char* kit)
 		drawSaucer(fb, cx, 0, now);
 		drawBeam(fb, cx, 4, now);
 		const float k = (t - 500) / 900.f;
-		drawBeamedAlien(fb, alienX, (int)lerpf(-9.f, 2.f, k * 1.25f), now, k < 0.85f);
+		drawBeamedAlien(fb, alienX, (int)lerpf(-12.f, 0.f, k * 1.25f), now, k < 0.85f);
 	}
 	else
 	{
 		const float k = (t - 1400) / 400.f;
 		drawSaucer(fb, (int)lerpf((float)cx, (float)(W + 8), k), (int)lerpf(0.f, -4.f, k), now);
-		drawBeamedAlien(fb, alienX, 2, now, 0);
+		drawBeamedAlien(fb, alienX, 0, now, 0);
 	}
 }
 
@@ -637,17 +657,17 @@ uint8_t golemScreen_renderOutro(uint32_t t, GolemFrame fb)
 	const uint32_t now = lastMs + t;
 	drawGround(fb);
 	drawName(fb, lastKit, 0, 0, now);
-	const int cx = alienX + 4;
+	const int cx = alienX + 5;
 	if(t < 150)
 	{
 		drawSaucer(fb, cx, (int)lerpf(-4.f, 0.f, t / 150.f), now);
-		drawBeamedAlien(fb, alienX, 2, now, 0);
+		drawBeamedAlien(fb, alienX, 0, now, 0);
 	}
 	else if(t < 550)
 	{
 		drawSaucer(fb, cx, 0, now);
 		drawBeam(fb, cx, 4, now);
-		drawBeamedAlien(fb, alienX, (int)lerpf(2.f, -12.f, (t - 150) / 400.f), now, 1);
+		drawBeamedAlien(fb, alienX, (int)lerpf(0.f, -16.f, (t - 150) / 400.f), now, 1);
 	}
 	else
 	{
@@ -698,7 +718,7 @@ uint8_t golemScreen_render(uint32_t now, uint8_t setting, GolemFrame fb)
 	}
 
 	// where the alien is, for the saucer
-	alienX = (scene == GOLEM_SCENE_IDLE) ? ((((now / 60000u) & 1u) == 0) ? W - 22 + 6 : 2 + 6) : (int)golemX;
+	alienX = (scene == GOLEM_SCENE_IDLE) ? ((((now / 60000u) & 1u) == 0) ? W - 25 + 6 : 0 + 6) : ((int)golemX / CELL) * CELL;
 	memcpy(lastKit, kit, sizeof lastKit);
 
 	if(introOn)

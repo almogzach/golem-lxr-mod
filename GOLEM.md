@@ -266,6 +266,10 @@ Scenes:
   start-up sequence again (`lcd_reinit` in `lcd.c`: the soft reset that brings the 4-bit bus back in step, then
   the set-up, about 0.6 s with the audio running), so the menu text comes back in the right places and in the
   right font.
+- **The panel's cells**: the OLED is a character display, so its pixels sit in 5 x 8 cells with dark
+  gaps between them that no firmware can light. The alien is exactly 2 x 2 cells (10 x 16) and steps one
+  cell at a time, so the vertical gap always runs between its eyes and the horizontal one at its neck;
+  text is one letter per cell. The preview GIFs draw the gaps.
 - **Alien** (`glm`): a little alien with an egg-shaped head, big slanted eyes walks
   one step per beat between the kit name and the tempo. Kick: it squashes and a shock wave runs along the
   ground. Snare/clap: arms up. Tom/perc (voice 3): a small hop. Cymbal: stars. Hats: it blinks.
