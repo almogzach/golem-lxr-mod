@@ -31,8 +31,7 @@
 #define ROTATE_BEATS 24
 /** the golem walks between these x positions */
 #define GOLEM_X_MIN 35	// cell boundaries (multiples of 5)
-#define GOLEM_X_MAX 60	// the alien (10 wide) stays left of the tempo
-#define TEMPO_X 70		// "120 BPM" in the last 6 cells
+#define GOLEM_X_MAX 85	// the alien is 10 wide: up to the right edge (no tempo shown)
 #define CELL 5			// the OLED's pixel cells are 5 columns wide
 
 //===================================================================================
@@ -114,47 +113,28 @@ static int text(GolemFrame fb, const char* s, int x, int y, int scale, int opaqu
 	return x - x0 - scale;
 }
 
-// --- 5x7 font for the kit name and the tempo: 5 columns, bit 0 = top ---
-static const uint8_t font5x7[][5] =
+static int textWidth(const char* s) { return (int)strlen(s) * CELL; }	// one letter per cell: the cell gaps space them
+/** a 3x5 glyph (rows, bit 2 = left) in the middle of the cell at x */
+static void glyph3x5(GolemFrame fb, const uint8_t g[5], int x, int y)
 {
-	{0x3E,0x51,0x49,0x45,0x3E},{0x00,0x42,0x7F,0x40,0x00},{0x42,0x61,0x51,0x49,0x46},{0x21,0x41,0x45,0x4B,0x31},	// 0-3
-	{0x18,0x14,0x12,0x7F,0x10},{0x27,0x45,0x45,0x45,0x39},{0x3C,0x4A,0x49,0x49,0x30},{0x01,0x71,0x09,0x05,0x03},	// 4-7
-	{0x36,0x49,0x49,0x49,0x36},{0x06,0x49,0x49,0x29,0x1E},													// 8-9
-	{0x7E,0x11,0x11,0x11,0x7E},{0x7F,0x49,0x49,0x49,0x36},{0x3E,0x41,0x41,0x41,0x22},{0x7F,0x41,0x41,0x22,0x1C},	// A-D
-	{0x7F,0x49,0x49,0x49,0x41},{0x7F,0x09,0x09,0x09,0x01},{0x3E,0x41,0x49,0x49,0x7A},{0x7F,0x08,0x08,0x08,0x7F},	// E-H
-	{0x00,0x41,0x7F,0x41,0x00},{0x20,0x40,0x41,0x3F,0x01},{0x7F,0x08,0x14,0x22,0x41},{0x7F,0x40,0x40,0x40,0x40},	// I-L
-	{0x7F,0x02,0x0C,0x02,0x7F},{0x7F,0x04,0x08,0x10,0x7F},{0x3E,0x41,0x41,0x41,0x3E},{0x7F,0x09,0x09,0x09,0x06},	// M-P
-	{0x3E,0x41,0x51,0x21,0x5E},{0x7F,0x09,0x19,0x29,0x46},{0x46,0x49,0x49,0x49,0x31},{0x01,0x01,0x7F,0x01,0x01},	// Q-T
-	{0x3F,0x40,0x40,0x40,0x3F},{0x1F,0x20,0x40,0x20,0x1F},{0x3F,0x40,0x38,0x40,0x3F},{0x63,0x14,0x08,0x14,0x63},	// U-X
-	{0x07,0x08,0x70,0x08,0x07},{0x61,0x51,0x49,0x45,0x43},													// Y-Z
-	{0x08,0x08,0x08,0x08,0x08},{0x00,0x60,0x60,0x00,0x00},{0x00,0x00,0x5F,0x00,0x00},{0x20,0x10,0x08,0x04,0x02},	// - . ! /
-	{0x00,0x00,0x00,0x00,0x00},																				// space
-};
-/** one 5x7 glyph (columns) at x, y, scale 1 or 2 */
-static void glyph5x7(GolemFrame fb, const uint8_t* g, int x, int y, int scale)
-{
-	for(int c=0;c<5;c++)
-		for(int r=0;r<7;r++)
-			if((g[c] >> r) & 1)
-				for(int sy=0;sy<scale;sy++) for(int sx=0;sx<scale;sx++) px(fb, x + c*scale + sx, y + r*scale + sy, 1);
+	for(int r=0;r<5;r++) for(int c=0;c<3;c++) if((g[r] >> (2-c)) & 1) px(fb, x + 1 + c, y + r, 1);
 }
-/** made-up alien letter for character ch (variant v): mirror-symmetric strokes */
-static void alienGlyph(uint8_t g[5], char ch, uint8_t v)
+/** a small alien letter, 3x5 and mirror-symmetric, made from the real letter and the scramble value */
+static void alienGlyph3(uint8_t g[5], char ch, uint8_t v)
 {
 	uint16_t h = (uint16_t)((uint8_t)ch * 251u + v * 97u + 17u);
-	for(int c=0;c<3;c++)
+	for(int r=0;r<5;r++)
 	{
 		h = (uint16_t)(h * 75u + 74u);
-		uint8_t col = (uint8_t)((h >> 7) & 0x7F);
-		if(c == 2) col |= 0x41;			// a spine: top and bottom in the middle
-		if(c == 0) col &= 0x3E;			// rounder outer edge
-		g[c] = col; g[4-c] = col;
+		const uint8_t side = (uint8_t)((h >> 9) & 1), mid = (uint8_t)((h >> 11) & 1);
+		g[r] = (uint8_t)((side ? 5 : 0) | (mid ? 2 : 0));
 	}
+	g[0] |= 2; g[4] |= 2;	// a spine: top and bottom in the middle
 }
-static int text5Width(const char* s, int scale) { int n = (int)strlen(s); return n*CELL*scale; }	// one letter per cell: the cell gaps space them
-static void text5(GolemFrame fb, const char* s, int x, int y, int scale)
+/** small text: the 3x5 font, one letter per cell */
+static void textSmall(GolemFrame fb, const char* s, int x, int y)
 {
-	for(; *s; s++, x += CELL*scale) glyph5x7(fb, font5x7[fontIndex(*s)], x, y, scale);
+	for(; *s; s++, x += CELL) glyph3x5(fb, font3x5[fontIndex(*s)], x, y);
 }
 
 // --- the kit name in alien letters, decoded into real ones for a while on the snare ---
@@ -193,9 +173,9 @@ static void drawName(GolemFrame fb, const char* s, int x, int y, uint32_t now)
 		const int st = decodeState(now, i, n);
 		if(s[i] == ' ' && st != 1) continue;
 		uint8_t g[5];
-		if(st == 2) { memcpy(g, font5x7[fontIndex(s[i])], 5); }
-		else { alienGlyph(g, s[i], (uint8_t)(st == 1 ? (now / 35u) : 0)); }
-		glyph5x7(fb, g, x, y, 1);
+		if(st == 2) { memcpy(g, font3x5[fontIndex(s[i])], 5); }
+		else { alienGlyph3(g, s[i], (uint8_t)(st == 1 ? (now / 35u) : 0)); }
+		glyph3x5(fb, g, x, y);
 	}
 }
 static void line(GolemFrame fb, int x0, int y0, int x1, int y1)
@@ -449,24 +429,6 @@ static void drawParticles(GolemFrame fb, uint32_t now)
 }
 
 /** BPM top right and the beat in the bar as 4 dots below it */
-static void drawTempo(GolemFrame fb)
-{
-	char b[5] = "---";
-	const float bpm = tempoMs > 0 ? 60000.f / tempoMs : 0;
-	if(bpm > 0)
-	{
-		const int n = (int)(bpm + 0.5f);
-		if(n >= 100) { b[0] = (char)('0' + n/100); b[1] = (char)('0' + (n/10)%10); b[2] = (char)('0' + n%10); b[3] = 0; }
-		else { b[0] = (char)('0' + n/10); b[1] = (char)('0' + n%10); b[2] = 0; }
-	}
-	// small 3x5 letters, one per cell, in the last 6 cells: the number left in its cells and
-	// "BPM" right in its cells, so the widest space falls between the two words
-	const int n = (int)strlen(b);
-	for(int i=0;i<n;i++) { const char c[2] = {b[i], 0}; text(fb, c, TEMPO_X + (3 - n + i)*CELL, 1, 1, 0); }
-	text(fb, "B", TEMPO_X + 3*CELL + 2, 1, 1, 0);
-	text(fb, "P", TEMPO_X + 4*CELL + 2, 1, 1, 0);
-	text(fb, "M", TEMPO_X + 5*CELL + 2, 1, 1, 0);
-}
 
 static void sceneGolem(GolemFrame fb, uint32_t now, char* kit)
 {
@@ -480,7 +442,7 @@ static void sceneGolem(GolemFrame fb, uint32_t now, char* kit)
 			stepFrame ^= 1;
 			golemX += golemDir * CELL;	// one cell per beat, so the cell gaps never cut the face
 			// walk between the kit name (top left) and the tempo (top right)
-			const int nameEnd = ((text5Width(kit, 1) + CELL) / CELL) * CELL + CELL;
+			const int nameEnd = ((textWidth(kit) + CELL) / CELL) * CELL + CELL;
 			const int xMin = nameEnd > GOLEM_X_MIN ? nameEnd : GOLEM_X_MIN;
 			if(golemX > GOLEM_X_MAX) { golemX = (float)GOLEM_X_MAX; golemDir = -1; }
 			if(golemX < xMin) { golemX = (float)xMin; golemDir = 1; }
@@ -500,9 +462,8 @@ static void sceneGolem(GolemFrame fb, uint32_t now, char* kit)
 		}
 	}
 
-	// kit name top left, tempo top right
-	drawName(fb, kit, 0, 0, now);
-	drawTempo(fb);
+	// kit name top left (the tempo still drives the steps but is not shown: a calmer screen)
+	drawName(fb, kit, 0, 1, now);
 	drawParticles(fb, now);
 
 	// the alien: squats on the kick, arms up on the snare; always on a cell boundary
@@ -523,9 +484,9 @@ static void sceneIdle(GolemFrame fb, uint32_t now, char* kit)
 	// swap sides every minute so the OLED does not burn in
 	const int left = ((now / 60000u) & 1) == 0;
 	// the name in the top row of cells, one letter per cell (big letters would be cut by the gaps)
-	const int nameW = text5Width(kit, 1);
+	const int nameW = textWidth(kit);
 	const int nameX = left ? 0 : W - nameW;
-	text5(fb, kit, nameX, 0, 1);
+	textSmall(fb, kit, nameX, 1);
 
 	// the golem on its back (head to the right) in the bottom row of cells: one knee up, breathing
 	const int gx = left ? W - 25 : 0;
@@ -637,7 +598,7 @@ static void drawGround(GolemFrame fb) { for(int x=0;x<W;x++) if((x & 3) == 0) px
 static void sceneIntro(GolemFrame fb, uint32_t now, uint32_t t, const char* kit)
 {
 	drawGround(fb);
-	drawName(fb, kit, 0, 0, now);
+	drawName(fb, kit, 0, 1, now);
 	const int cx = alienX + 5;
 	if(t < 500)
 	{

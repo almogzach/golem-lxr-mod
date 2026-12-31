@@ -269,11 +269,11 @@ Scenes:
 - **The panel's cells**: the OLED is a character display, so its pixels sit in 5 x 8 cells with dark
   gaps between them that no firmware can light. The alien is exactly 2 x 2 cells (10 x 16) and steps one
   cell at a time, so the vertical gap always runs between its eyes and the horizontal one at its neck;
-  text is one letter per cell. The preview GIFs draw the gaps.
+  text is one small 3x5 letter per cell. The preview GIFs draw the gaps.
 - **Alien** (`glm`): a little alien with an egg-shaped head, big slanted eyes walks
   one step per beat between the kit name and the tempo. Kick: it squashes and a shock wave runs along the
   ground. Snare/clap: arms up. Tom/perc (voice 3): a small hop. Cymbal: stars. Hats: it blinks.
-  The top right shows the tempo. The kit name (without its slot number)
+  The tempo is not shown (it only drives the animation). The kit name, in small 3x5 letters, (without its slot number)
   is written in alien letters that decode into real ones for a moment when the alien lands and on
   a snare (at most every few seconds).
 - **Beat meter**: 50 one-pixel columns from the bottom up. The 7 voices spread from left (kick) to
